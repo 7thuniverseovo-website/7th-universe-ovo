@@ -1,4 +1,4 @@
-window.__GVG_SCRIPT_VERSION='39.0';
+window.__GVG_SCRIPT_VERSION='40.2';
 /*
   7TH UNIVERSE GVG — FINAL FRONTEND
   Uses two isolated Supabase Auth clients so the Admin browser session
@@ -14,15 +14,80 @@ const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_WEAPONS = ['Desert', 'M1887', 'M1887X', 'M1014', 'Woodpecker'];
 const ALLOWED_SKILLS = ['DJ Alok', 'Tatsuya', 'Koda'];
 
+/* ===== v40.2: connection fallback for networks that block *.supabase.co ("Failed to fetch") =====
+   Normal networks: nothing changes (direct to Supabase). If the direct connection fails, the SAME request is sent through
+   the free Cloudflare Worker proxy (supabase-proxy-worker.js, name: ovo-supabase-proxy) and that choice is remembered
+   for 30 minutes. Players on blocked networks no longer need a VPN / 1.1.1.1 WARP. */
+const OVO_NET_KEY='7th-universe-net-mode-v1';
+const OVO_NET_TTL=30*60*1000;
+const OVO_PROXY_URL=(()=>{
+  const cfg=String(window.APP_CONFIG.SUPABASE_PROXY_URL||'').trim().replace(/\/+$/,'');
+  if(cfg)return cfg;
+  try{const h=location.hostname,p=h.split('.');if(/\.workers\.dev$/i.test(h)&&p.length>=3)return 'https://ovo-supabase-proxy.'+p.slice(1).join('.');}catch{}
+  return '';
+})();
+const ovoNet={mode:'direct',at:0,probe:null};
+try{const o=JSON.parse(localStorage.getItem(OVO_NET_KEY)||'null');if(o&&Date.now()-Number(o.at||0)<OVO_NET_TTL){ovoNet.mode=(o.mode==='proxy'&&OVO_PROXY_URL)?'proxy':'direct';ovoNet.at=Number(o.at)||0;}}catch{}
+function ovoSetNet(mode){ovoNet.mode=mode;ovoNet.at=Date.now();try{localStorage.setItem(OVO_NET_KEY,JSON.stringify({mode,at:ovoNet.at}));}catch{}}
+const ovoViaProxy=url=>OVO_PROXY_URL+String(url).slice(SUPABASE_URL.length);
+const ovoRetarget=(input,url)=>typeof input==='string'?url:new Request(url,input);
+async function ovoProbeOnce(base,ms){
+  const ctl=typeof AbortController==='function'?new AbortController():null;
+  const timer=setTimeout(()=>{if(ctl)ctl.abort();},ms);
+  try{await fetch(base+'/auth/v1/health',{headers:{apikey:SUPABASE_PUBLISHABLE_KEY},cache:'no-store',signal:ctl?ctl.signal:undefined});return true;}
+  catch{return false;}
+  finally{clearTimeout(timer);}
+}
+async function ovoProbe(){
+  if(await ovoProbeOnce(SUPABASE_URL,4500)){ovoSetNet('direct');return;}
+  if(await ovoProbeOnce(OVO_PROXY_URL,6000)){ovoSetNet('proxy');console.info('Supabase is blocked on this network: using the proxy.');}
+}
+async function ovoFetch(input,init){
+  const raw=typeof input==='string'?input:((input&&input.url)||'');
+  if(!OVO_PROXY_URL||!raw.startsWith(SUPABASE_URL))return fetch(input,init); // not a Supabase call, or no proxy known
+  if(ovoNet.probe)await ovoNet.probe;
+  const order=ovoNet.mode==='proxy'?['proxy','direct']:['direct','proxy'];
+  const target=m=>m==='proxy'?ovoViaProxy(raw):raw;
+  try{return await fetch(ovoRetarget(input,target(order[0])),init);}
+  catch(first){
+    if(first&&first.name==='AbortError')throw first; // the app cancelled it on purpose
+    try{const res=await fetch(ovoRetarget(input,target(order[1])),init);ovoSetNet(order[1]);return res;}
+    catch{throw first;} // both routes failed: report the first error as before
+  }
+}
+if(OVO_PROXY_URL&&Date.now()-ovoNet.at>=OVO_NET_TTL){ovoNet.probe=ovoProbe().catch(()=>{}).finally(()=>{ovoNet.probe=null;});}
+/* logos and result pictures live on Supabase too: if one cannot load, load it through the proxy */
+function ovoImgToProxy(img){
+  const src=img.getAttribute('src')||'';
+  if(OVO_PROXY_URL&&src.startsWith(SUPABASE_URL+'/storage/'))img.setAttribute('src',ovoViaProxy(src));
+}
+document.addEventListener('error',e=>{
+  const t=e.target;
+  if(!OVO_PROXY_URL||!t||t.tagName!=='IMG'||(t.dataset&&t.dataset.ovoRetry))return;
+  if(String(t.getAttribute('src')||'').startsWith(SUPABASE_URL+'/storage/')){t.dataset.ovoRetry='1';ovoImgToProxy(t);}
+},true);
+if(OVO_PROXY_URL&&typeof MutationObserver==='function'){
+  new MutationObserver(list=>{
+    if(ovoNet.mode!=='proxy')return;
+    for(const m of list){
+      if(m.type==='attributes'){if(m.target.tagName==='IMG')ovoImgToProxy(m.target);}
+      else m.addedNodes.forEach(n=>{if(n.nodeType!==1)return;if(n.tagName==='IMG')ovoImgToProxy(n);else if(n.querySelectorAll)n.querySelectorAll('img').forEach(ovoImgToProxy);});
+    }
+  }).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
+}
+
 const { createClient } = window.supabase;
 const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: { storageKey: '7th-universe-guild-session-v2', autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
+  auth: { storageKey: '7th-universe-guild-session-v2', autoRefreshToken: true, persistSession: true, detectSessionInUrl: true },
+  global: { fetch: ovoFetch }
 });
 const adminDb = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: { storageKey: '7th-universe-admin-session-v2', autoRefreshToken: true, persistSession: true, detectSessionInUrl: false }
+  auth: { storageKey: '7th-universe-admin-session-v2', autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+  global: { fetch: ovoFetch }
 });
 const moderatorDb = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: { storageKey: '7th-universe-moderator-session-v1', autoRefreshToken: true, persistSession: true, detectSessionInUrl: false }
+  auth: { storageKey: '7th-universe-moderator-session-v1', autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+  global: { fetch: ovoFetch }
 });
 
 /* ---------------------------------------------------------------------------
@@ -467,9 +532,9 @@ function cacheClear(prefix=''){try{Object.keys(localStorage).filter(k=>k.startsW
 
 /* ===== Rules (three buttons, editable by the Admin) ===== */
 const RULES_DEFAULT=[
- {key:'community',title:'COMMUNITY RULES',body:'- A player can play a maximum of 7 matches per day.\n- Right after you win a match, submit your result screenshot from the Results section.\n- A win earns +3 points and a loss costs -1 point.\n- Submitting old results (from a previous day) against new challenges is strictly not allowed.\n- One challenge can be played against one player only.'},
+ {key:'community',title:'COMMUNITY RULES',body:'- A player can post a maximum of 15 challenges per day, but can play (and submit results for) a maximum of 7 matches per day.\n- Right after you win a match, submit your result screenshot from the Results section.\n- A win earns +3 points and a loss costs -1 point.\n- Submitting old results (from a previous day) against new challenges is strictly not allowed.\n- One challenge can be played against one player only.'},
  {key:'match',title:'IN-GAME RULES',body:'- Roofing is not allowed.\n- Reviving is not allowed.\n- Two-tap is not allowed.\n- Zone packing is not allowed.\n- More than one match per day against the same player is not allowed.\n- IDs below level 30 are not allowed.\n- BO3 matches are not allowed.\n- An outsider player (not from the player) is not allowed.\n- PC is not allowed unless both players agree.\n- Abusive language is not allowed.\n- One player cannot play for two players.\n- Panel users are not allowed.\n- Both players must follow the information given in the challenge.\n- Making accusations without proof is not allowed.\nNOTE: Raise any complaint right after the match. Complaints made one day later will not be accepted.'},
- {key:'website',title:'WEBSITE INSTRUCTIONS',body:'- REGISTER: create your player account with your player name, contact number, email and password. Enter the verification code sent to your email and wait for Admin approval.\n- DASHBOARD: your player logo, week points, rank, match record, champion titles, badges, team roster and main rival are shown here.\n- POST A CHALLENGE: open Challenges > MY CHALLENGE, choose the match time, allowed weapons, PC mode and active skills, then post it.\n- CHALLENGE TIME: new challenges can be posted from 10:00 AM until 11:59 PM Pakistan time. At 12:00 AM no new challenge is allowed.\n- DAILY CYCLE: the day resets at 10:00 AM. An old challenge stays result-eligible until 9:59 AM of the next cycle.\n- ACCEPT A CHALLENGE: open Challenges > LIVE CHALLENGES and tap the WhatsApp button on a challenge to chat privately with that player player and fix the match.\n- RESULT TIME: submit the result right after the match from Results > MY RESULTS. Choose the challenge, enter winner, loser and score, and upload one clear screenshot. Either player may submit.\n- RESULT REVIEW: the Admin checks every result. An approved win earns +3 points and a loss costs -1 point.\n- LIVE RESULTS: Results > LIVE RESULTS shows the approved matches of this week. Use the SUN to SAT buttons to see each day.\n- WEEKLY RESET: the week runs from Sunday 10:00 AM to the next Sunday 10:00 AM (Pakistan time). Old result screenshots are cleared automatically every week; scores and points stay.\n- RANKING: Current Week, Week Highest Points and All Weeks rankings are available in the Ranking section.\n- SETTINGS: change your player logo, player name (needs Admin approval), UID, contact number, password and team list from Settings.\nNOTE: For any problem or suggestion contact the Admin on WhatsApp: +92 309 8970483'}
+ {key:'website',title:'WEBSITE INSTRUCTIONS',body:'- REGISTER: create your player account with your player name, contact number, email and password. Enter the verification code sent to your email and wait for Admin approval.\n- UID AND LOGO: you can add your Free Fire UID and a player logo while registering (optional) or later from Settings.\n- DASHBOARD: your player logo, week points, rank, match record, champion titles, badges, team roster and main rival are shown here.\n- POST A CHALLENGE: open Challenges > MY CHALLENGE, choose the match time, allowed weapons, PC mode, active skills and your Free Fire room ID and password, then post it. The room ID and password are never sent to the WhatsApp group.\n- CHALLENGE TIME: new challenges can be posted from 10:00 AM until 11:59 PM Pakistan time. At 12:00 AM no new challenge is allowed.\n- DAILY CYCLE: the day resets at 10:00 AM. An old challenge stays result-eligible until 9:59 AM of the next cycle.\n- ACCEPT A CHALLENGE: tap the link in the WhatsApp group (or open Challenges > LIVE CHALLENGES) and tap ACCEPT CHALLENGE. Only the player who accepts sees the Free Fire room ID, password and the WhatsApp number of the challenger. If the room details are wrong, contact the challenger on WhatsApp. Everybody else only sees who accepted. The player who posted the challenge also sees the Free Fire name and WhatsApp number of the player who accepted, so a player who accepts and does not play can be contacted.\n- RESULT TIME: submit the result right after the match from Results > MY RESULTS. Choose the challenge, enter winner, loser and score, and upload one clear screenshot. Only the two players of the accepted challenge may submit.\n- RESULT REVIEW: the Admin checks every result. An approved win earns +3 points and a loss costs -1 point.\n- LIVE RESULTS: Results > LIVE RESULTS shows the approved matches of this week. Use the SUN to SAT buttons to see each day.\n- WEEKLY RESET: the week runs from Sunday 10:00 AM to the next Sunday 10:00 AM (Pakistan time). Old result screenshots are cleared automatically every week; scores and points stay.\n- RANKING: Current Week, Week Highest Points and All Weeks rankings are available in the Ranking section.\n- SETTINGS: change your player logo, player name (needs Admin approval), UID, contact number, password and team list from Settings.\nNOTE: For any problem or suggestion contact the Admin on WhatsApp: +92 309 8970483'}
 ];
 function rulesBodyHtml(body){
   return String(body||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(line=>{
@@ -688,6 +753,7 @@ async function completePendingRegistration(){
     state.guild=Array.isArray(data)?(data[0]||null):data;
     // Normalize the registry row once after registration; later view rendering must not repeat this fetch.
     await loadMyGuild();
+    await applyPendingProfile().catch(()=>{});
     showStatus('login-status','ok','Account confirmed and player registration has been submitted. Admin approval is required.');
   }catch(error){
     const message=String(error?.message||error||'').trim();
@@ -698,7 +764,7 @@ async function completePendingRegistration(){
       remove the stale pending request and let the leader see the real state.
     */
     if(/ALREADY_REGISTERED|DUPLICATE_REGISTRATION|contact number is already registered|contact.*already registered/i.test(message)){
-      clearPendingRegistration();
+      clearPendingRegistration();clearPendingProfile();
       await loadMyGuild();
     }
 
@@ -719,6 +785,7 @@ async function registerGuildForCurrentUser(guild,contact){
   clearPendingRegistration();
   state.guild=Array.isArray(reg)?(reg[0]||null):reg;
   await loadMyGuild();
+  await applyPendingProfile().catch(()=>{});
   clearSectionCache('member:');
   openView('member');
   await refreshMember({reloadGuild:false});
@@ -883,10 +950,14 @@ async function handleRegister(e){
     return;
   }
 
+  let optProfile={uid:'',file:null};
+  try{optProfile=readRegisterOptionalFields();}catch(error){showStatus('register-status','error',error.message);return;}
+
   const registerWithCurrentUser = () => registerGuildForCurrentUser(guild,contact);
 
   try{
     setBusy('register-form',true,'CREATE ACCOUNT');
+    await stashPendingProfile({email,uid:optProfile.uid,file:optProfile.file});
 
     /*
       Case 1: the browser already has a session for this exact email.
@@ -1125,6 +1196,7 @@ async function loadLiveChallenges(){
     if(res.error) throw res.error;
     state.challenges=res.data||[];
     await attachChallengeHp();
+    await attachChallengeAccess();
     renderChallenges();
     fillResultChallenges();
     window.gvgNotifyLoaded?.('challenges');
@@ -1159,20 +1231,25 @@ function challengeCardHtml(c){
   const weapons=c.weapons||[],skills=c.active_skills||[];
   const hasPc=typeof c.pc_allowed==='boolean';
   const wa=(!mine&&open)?waLink(c.contact_number,challengeWhatsAppText(c)):'';
-  const opponent=c.opponent_guild_name?escapeHtml(c.opponent_guild_name):'OPEN SLOT';
+  const accInfo=accessEnabled()?challengeAccess(c):null;
+  const oppName=c.opponent_guild_name||accInfo?.accepted_by||'';
+  const opponent=oppName?escapeHtml(oppName):'OPEN SLOT';
   const badgeCls=status==='open'?'badge-blue':status==='result_pending'?'badge-gold':'badge-green';
   let actions='';
+  if(accessEnabled()) actions=challengeActionsHtml(c,{status,open,mine});
+  else{
   if(wa) actions+=`<a class="wa-btn" href="${wa}" target="_blank" rel="noopener noreferrer" aria-label="Chat with ${escapeHtml(c.guild_name)} on WhatsApp">${WA_ICON}<span class="wa-txt"><b>CHAT ON WHATSAPP</b><small>${escapeHtml(formatContact(c.contact_number))}</small></span></a>`;
   else if(open&&!mine&&c.contact_number) actions+=`<span class="ch-contact">${escapeHtml(formatContact(c.contact_number))}</span>`;
   if(mine) actions+=`<span class="ch-note">YOUR CHALLENGE &bull; PLAYERS CONTACT YOU ON WHATSAPP</span>`;
   if(open) actions+=`<button class="btn btn-ghost btn-small" type="button" data-action="result-from-challenge" data-id="${escapeHtml(c.id)}">SUBMIT RESULT</button>`;
   else actions+=`<span class="ch-note">${status==='result_pending'?'RESULT UNDER ADMIN REVIEW':'RESULT COMPLETED'}</span>`;
+  }
   return `<article class="challenge-card" data-state="${escapeHtml(status)}"${mine?' data-mine="1"':''}>
     <header class="ch-top"><span class="ch-code">${escapeHtml(c.challenge_code||'CHALLENGE')}</span><span class="badge ${badgeCls}">${escapeHtml(challengeStatusLabel(status))}</span></header>
     <div class="ch-versus">
       <div class="ch-side"><small>CHALLENGER</small><strong>${escapeHtml(c.guild_name)}</strong></div>
       <div class="ch-vs">VS</div>
-      <div class="ch-side ch-side-b${c.opponent_guild_name?'':' is-open'}"><small>OPPONENT</small><strong>${opponent}</strong></div>
+      <div class="ch-side ch-side-b${oppName?'':' is-open'}"><small>OPPONENT</small><strong>${opponent}</strong></div>
     </div>
     <dl class="ch-rules">
       <div class="ch-rule"><dt>MATCH TIME</dt><dd class="ch-time">${escapeHtml(formatTime(c.match_time))}</dd></div>
@@ -1182,6 +1259,7 @@ function challengeCardHtml(c){
       <div class="ch-rule ch-rule-wide"><dt>WEAPONS ALLOWED</dt><dd class="pill-wrap">${weapons.length?weapons.map(x=>`<span class="pill">${escapeHtml(x)}</span>`).join(''):'<span class="pill pill-muted">ANY</span>'}</dd></div>
       <div class="ch-rule ch-rule-wide"><dt>ACTIVE SKILLS</dt><dd class="pill-wrap">${skills.length?skills.map(x=>`<span class="pill pill-skill">${escapeHtml(x)}</span>`).join(''):'<span class="pill pill-muted">NO ACTIVE SKILLS</span>'}</dd></div>
     </dl>
+    ${challengeRoomSectionHtml(c,{open,mine})}
     <footer class="ch-actions">${actions}</footer>
   </article>`;
 }
@@ -1333,9 +1411,9 @@ function fillResultChallenges(){
   if(!sel) return;
 
   const current=sel.value;
-  const openChallenges=state.challenges.filter(c=>String(c.status||'open')==='open');
+  const openChallenges=state.challenges.filter(c=>String(c.status||'open')==='open'&&canSubmitResultFor(c));
 
-  sel.innerHTML='<option value="">Select an active challenge</option>'+
+  sel.innerHTML=`<option value="">${openChallenges.length||!accessEnabled()?'Select an active challenge':'No accepted challenge yet - accept one first'}</option>`+
     openChallenges.map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.guild_name)} • ${escapeHtml(formatTime(c.match_time))}</option>`).join('');
 
   if(openChallenges.some(c=>c.id===current)) sel.value=current;
@@ -1347,6 +1425,7 @@ function fillResultGuilds(){
 function selectChallengeForResult(id){
   const c=state.challenges.find(x=>x.id===id);
   if(!c)return;
+  if(!canSubmitResultFor(c))return;
   openMemberSection('results');
   setResultView('mine');
   const sel=$('result-challenge');
@@ -1383,16 +1462,17 @@ async function uploadResultImages(files){
 
 async function handleChallengeSubmit(e){
   e.preventDefault();clearStatus('challenge-status');if(!guildApproved())return showStatus('challenge-status','error','Your player is not approved or is currently banned.');if(!challengePostingOpen())return showStatus('challenge-status','error','New challenges are allowed from 10:00 AM until 11:59 PM Pakistan time. At 12:00 AM, challenges close.');
-  const time=$('challenge-time').value; const weapons=[...document.querySelectorAll('input[name="weapons"]:checked')].map(x=>x.value); const skills=[...document.querySelectorAll('input[name="skills"]:checked')].map(x=>x.value); const pcAllowed=$('challenge-pc-allowed')?.value==='true'; const limitType=$('challenge-limit-type')?.value==='unlimited'?'unlimited':'limited'; const hp=$('challenge-hp')?.value==='500'?500:200;
+  const time=$('challenge-time').value; const weapons=[...document.querySelectorAll('input[name="weapons"]:checked')].map(x=>x.value); const skills=[...document.querySelectorAll('input[name="skills"]:checked')].map(x=>x.value); const pcAllowed=$('challenge-pc-allowed')?.value==='true'; const limitType=$('challenge-limit-type')?.value==='unlimited'?'unlimited':'limited'; const hp=$('challenge-hp')?.value==='500'?500:200; const roomId=($('challenge-room-id')?.value||'').trim(),roomPass=($('challenge-room-pass')?.value||'').trim();
   if(!time||!weapons.length){showStatus('challenge-status','error','Match time and at least one weapon are required.');return;}
-  try{setBusy('challenge-submit',true);const base={p_challenge_time:time,p_weapons:weapons,p_active_skills:skills,p_pc_allowed:pcAllowed};let res=await db.rpc('submit_gvg_challenge',{...base,p_limit_type:limitType}),typeSaved=true;if(res.error&&/PGRST202|Could not find the function|schema cache/i.test(`${res.error.code||''} ${res.error.message||''}`)){res=await db.rpc('submit_gvg_challenge',base);typeSaved=false;}const {data,error}=res;if(error)throw error;let hpSaved=false;try{const hr=await db.rpc('set_my_challenge_hp',{p_challenge_code:data?.challenge_code,p_hp:hp});hpSaved=!hr.error&&hr.data===true;}catch{}window.gvgPlayTone?.('sentChallenge');showStatus('challenge-status','ok',`Challenge ${data?.challenge_code||''} posted successfully. PC: ${pcAllowed?'ALLOW':'NOT ALLOW'}. Type: ${limitType.toUpperCase()}${typeSaved?'':' (type not saved yet - database update pending)'}. HP: ${hp}${hpSaved?'':' (HP not saved yet - database update pending)'}.`);$('challenge-form').reset();clearTimePicker();clearSectionCache('member:challenges');await loadLiveChallenges();markSectionLoaded('member:challenges');}catch(error){showStatus('challenge-status','error',humanizeError(error));window.gvgPlayTone?.('error');}finally{setBusy('challenge-submit',false,'POST CHALLENGE');}
+  if(accessEnabled()){if(!OVO_ROOM_ID_RE.test(roomId)){showStatus('challenge-status','error','Enter your Free Fire Room ID (3 to 20 letters or numbers, no spaces).');return;}if(!OVO_ROOM_PASS_RE.test(roomPass)){showStatus('challenge-status','error','Enter your Free Fire Room password (1 to 20 characters, no spaces).');return;}}
+  try{setBusy('challenge-submit',true);const base={p_challenge_time:time,p_weapons:weapons,p_active_skills:skills,p_pc_allowed:pcAllowed};let res=await db.rpc('submit_gvg_challenge',{...base,p_limit_type:limitType}),typeSaved=true;if(res.error&&/PGRST202|Could not find the function|schema cache/i.test(`${res.error.code||''} ${res.error.message||''}`)){res=await db.rpc('submit_gvg_challenge',base);typeSaved=false;}const {data,error}=res;if(error)throw error;let roomMsg='';if(accessEnabled())roomMsg=await saveRoomAfterPost(data,roomId,roomPass);let hpSaved=false;try{const hr=await db.rpc('set_my_challenge_hp',{p_challenge_code:data?.challenge_code,p_hp:hp});hpSaved=!hr.error&&hr.data===true;}catch{}window.gvgPlayTone?.('sentChallenge');showStatus('challenge-status','ok',`Challenge ${data?.challenge_code||''} posted successfully. PC: ${pcAllowed?'ALLOW':'NOT ALLOW'}. Type: ${limitType.toUpperCase()}${typeSaved?'':' (type not saved yet - database update pending)'}. HP: ${hp}${hpSaved?'':' (HP not saved yet - database update pending)'}.${roomMsg}`);$('challenge-form').reset();clearTimePicker();clearSectionCache('member:challenges');await loadLiveChallenges();markSectionLoaded('member:challenges');}catch(error){showStatus('challenge-status','error',humanizeError(error));window.gvgPlayTone?.('error');}finally{setBusy('challenge-submit',false,'POST CHALLENGE');}
 }
 
 async function handleResultSubmit(e){
   // V18.5: Results may be submitted at any time for an active challenge.
   e.preventDefault();clearStatus('result-status');if(!guildApproved())return showStatus('result-status','error','Your player is not approved or is currently banned.');
   const challengeId=$('result-challenge').value,winner=$('result-winner').value,loser=$('result-loser').value,score=$('result-score').value.trim();const files=[$('result-image-1').files[0]].filter(Boolean);
-  if(!challengeId||!winner||!loser||!score)return showStatus('result-status','error','Challenge, winner, loser and score are required.'); if(normalizeGuild(winner)===normalizeGuild(loser))return showStatus('result-status','error','Winner and loser must be different.');if(files.length!==1)return showStatus('result-status','error','Upload exactly one result proof image.');
+  if(!challengeId||!winner||!loser||!score)return showStatus('result-status','error','Challenge, winner, loser and score are required.');{const chosen=state.challenges.find(x=>String(x.id)===String(challengeId));if(chosen&&!canSubmitResultFor(chosen))return showStatus('result-status','error','Only the two players of an ACCEPTED challenge can submit its result.');} if(normalizeGuild(winner)===normalizeGuild(loser))return showStatus('result-status','error','Winner and loser must be different.');if(files.length!==1)return showStatus('result-status','error','Upload exactly one result proof image.');
   try{setBusy('result-submit',true);const urls=await uploadResultImages(files);
     // Upload exactly one proof file. The existing production RPC may enforce its legacy 2-slot array; repeat the same URL as a compatibility pointer, never upload a second image.
     const proofUrls=urls.length===1?[urls[0],urls[0]]:urls;
@@ -1590,6 +1670,8 @@ async function enterMember({skipGuildReload=false}={}){
   if(memberDashboardAllowed()) openMemberSection('dashboard');
   else setMemberAccessGate();
   window.gvgBadgeKick?.();window.gvgNotifyKick?.();
+  if(guildApproved())applyPendingProfile().catch(()=>{});
+  openPendingChallengeLink().catch(error=>console.error('Challenge link failed:',error));
 }
 async function refreshMember({reloadGuild=true}={}){
   if(reloadGuild) await loadMyGuild();
@@ -4317,11 +4399,308 @@ $('password-form')?.addEventListener('submit',handlePasswordChange);
   setTimeout(updateSummary,1500);
 })();
 
+/* ===== v40.0: ACCEPT CHALLENGE + ROOM ID/PASSWORD + optional UID/logo at registration + WhatsApp challenge link ===== */
+const OVO_ROOM_ID_RE=/^[A-Za-z0-9]{3,20}$/;
+const OVO_ROOM_PASS_RE=/^[^\s<>"'`\\]{1,20}$/;
+const OVO_PROFILE_KEY='7th-universe-pending-profile-v1';
+const OVO_LINK_KEY='7th-universe-open-challenge-v1';
+const OVO_MISSING_FN=/could not find the function|does not exist|PGRST202|42883/i;
+
+/* ---- who accepted which challenge + the private room data (the database only returns the room to the two players) ---- */
+function accessEnabled(){return !window.__ovoNoAccessRpc;}
+function challengeAccess(c){return (state.access&&c)?(state.access.get(String(c.id))||null):null;}
+async function attachChallengeAccess(){
+  state.access=new Map();
+  if(!state.user||window.__ovoNoAccessRpc)return;
+  try{
+    const r=await db.rpc('ovo_challenge_access_list');
+    if(r.error){if(OVO_MISSING_FN.test(String(r.error.message||r.error.code||r.error)))window.__ovoNoAccessRpc=true;return;}
+    (Array.isArray(r.data)?r.data:[]).forEach(x=>{if(x&&x.challenge_id!=null)state.access.set(String(x.challenge_id),x);});
+  }catch{}
+}
+function canSubmitResultFor(c){
+  if(!accessEnabled())return true; // database update (STEP 28) not run yet: keep the old behaviour
+  const acc=challengeAccess(c);
+  if(!acc||!acc.accepted_by)return false;
+  return isMyGuildName(c.guild_name)||Boolean(acc.is_acceptor);
+}
+function challengeWrongRoomText(c,acc){
+  return `Hello ${c.guild_name||''}! I accepted your challenge ${c.challenge_code||''} on 7TH UNIVERSE 1V1, but the Free Fire room ID / password is not working. Please send the correct room details.`;
+}
+
+/* ---- room box (ROOM ID + PASSWORD with COPY buttons) ---- */
+function roomBoxHtml(acc,{editId='',viewer='player'}={}){
+  const edit=editId?`<button type="button" class="room-edit" data-action="edit-room" data-id="${escapeHtml(editId)}">${acc&&acc.room_id?'EDIT':'SET ROOM'}</button>`:'';
+  if(!acc||!acc.room_id){
+    const msg=viewer==='owner'?'ROOM ID &amp; PASSWORD NOT ADDED YET':'THE CHALLENGER HAS NOT ADDED THE ROOM YET &bull; CONTACT THEM ON WHATSAPP';
+    return `<div class="room-box room-missing"><div class="room-title"><span>FREE FIRE ROOM</span>${edit}</div><div class="room-missing-text">${msg}</div></div>`;
+  }
+  const row=(label,value)=>`<div class="room-row"><small>${label}</small><strong>${escapeHtml(value)}</strong><button type="button" class="room-copy" data-action="copy-text" data-text="${escapeHtml(value)}">COPY</button></div>`;
+  return `<div class="room-box"><div class="room-title"><span>FREE FIRE ROOM</span>${edit}</div>${row('ROOM ID',acc.room_id)}${row('PASSWORD',acc.room_password||'')}</div>`;
+}
+function accepterBoxHtml(c,acc){
+  if(!acc||!acc.accepted_by||acc.is_acceptor)return '';
+  const url=acc.accepter_contact?waLink(acc.accepter_contact,`Hello ${acc.accepted_by}! You accepted my challenge ${c.challenge_code||''} on 7TH UNIVERSE 1V1. Are you coming to play? Please join the room at the match time.`):'';
+  const uid=acc.accepter_uid?`<span class="accepter-uid">FF UID <b>${escapeHtml(acc.accepter_uid)}</b></span>`:'';
+  const wa=url?`<a class="wa-btn" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Contact ${escapeHtml(acc.accepted_by)} on WhatsApp">${WA_ICON}<span class="wa-txt"><b>CONTACT PLAYER</b><small>${escapeHtml(formatContact(acc.accepter_contact))}</small></span></a>`:'<span class="accepter-none">WHATSAPP NUMBER NOT SAVED FOR THIS PLAYER</span>';
+  return `<div class="accepter-box"><small>ACCEPTED BY &bull; FREE FIRE NAME</small><strong>${escapeHtml(acc.accepted_by)}</strong>${uid}${wa}</div>`;
+}
+function challengeRoomSectionHtml(c,{open,mine}){
+  if(!accessEnabled())return '';
+  const acc=challengeAccess(c);
+  if(mine)return roomBoxHtml(acc,{editId:open?c.id:'',viewer:'owner'})+accepterBoxHtml(c,acc);
+  if(acc&&acc.is_acceptor)return roomBoxHtml(acc,{viewer:'player'});
+  return '';
+}
+function challengeActionsHtml(c,{status,open,mine}){
+  const acc=challengeAccess(c),accepted=Boolean(acc&&acc.accepted_by),iAccepted=Boolean(acc&&acc.is_acceptor);
+  let actions='';
+  if(mine)actions+=`<span class="ch-note">YOUR CHALLENGE &bull; ${accepted?'ACCEPTED':'WAITING FOR A PLAYER TO ACCEPT'}</span>`;
+  else if(open&&!accepted)actions+=`<button class="btn btn-primary btn-small ch-accept" type="button" data-action="open-accept" data-id="${escapeHtml(c.id)}">ACCEPT CHALLENGE</button>`;
+  if(accepted)actions+=`<span class="ch-accepted${iAccepted?' is-me':''}">ACCEPTED BY <b>${escapeHtml(iAccepted?'YOU':acc.accepted_by)}</b></span>`;
+  if(iAccepted&&open){
+    const url=waLink(acc.contact,challengeWrongRoomText(c,acc));
+    if(url)actions+=`<a class="wa-btn" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Contact ${escapeHtml(c.guild_name)} on WhatsApp">${WA_ICON}<span class="wa-txt"><b>CONTACT CHALLENGER</b><small>${escapeHtml(formatContact(acc.contact))}</small></span></a>`;
+  }
+  if(open&&canSubmitResultFor(c))actions+=`<button class="btn btn-ghost btn-small" type="button" data-action="result-from-challenge" data-id="${escapeHtml(c.id)}">SUBMIT RESULT</button>`;
+  else if(!open)actions+=`<span class="ch-note">${status==='result_pending'?'RESULT UNDER ADMIN REVIEW':'RESULT COMPLETED'}</span>`;
+  return actions;
+}
+
+/* ---- copy to clipboard ---- */
+async function copyTextToClipboard(text,btn){
+  let done=false;
+  try{await navigator.clipboard.writeText(text);done=true;}catch{}
+  if(!done){
+    try{const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';document.body.appendChild(ta);ta.select();done=document.execCommand('copy');ta.remove();}catch{}
+  }
+  if(btn){const old=btn.textContent;btn.textContent=done?'COPIED':'SELECT & COPY';setTimeout(()=>{btn.textContent=old;},1400);}
+}
+
+/* ---- the ACCEPT CHALLENGE window (opened by the ACCEPT button AND by the link in the WhatsApp group) ---- */
+function findChallengeByRef(ref){
+  const r=String(ref||'').trim().toUpperCase();
+  if(!r)return null;
+  return state.challenges.find(c=>String(c.id).toUpperCase()===r||String(c.challenge_code||'').toUpperCase()===r)||null;
+}
+function acceptShell(kicker,title,body){
+  return `<div class="modal-head"><div><div class="kicker">${kicker}</div><h3>${title}</h3></div><button class="close-btn" type="button" data-action="close-modal" aria-label="Back">&#8592; BACK</button></div><div class="accept-body">${body}</div>`;
+}
+function challengeSummaryHtml(c){
+  const weapons=c.weapons||[],skills=c.active_skills||[],hasPc=typeof c.pc_allowed==='boolean';
+  return `<div class="accept-vs"><small>CHALLENGER</small><strong>${escapeHtml(c.guild_name)}</strong></div>
+  <dl class="ch-rules accept-rules">
+    <div class="ch-rule"><dt>MATCH TIME</dt><dd class="ch-time">${escapeHtml(formatTime(c.match_time))}</dd></div>
+    ${hasPc?`<div class="ch-rule"><dt>PC MODE</dt><dd><span class="pc-chip ${c.pc_allowed?'is-allowed':'is-blocked'}">${c.pc_allowed?'PC ALLOWED':'PC NOT ALLOWED'}</span></dd></div>`:''}
+    ${c.limit_type?`<div class="ch-rule"><dt>TYPE</dt><dd><span class="pc-chip ${c.limit_type==='unlimited'?'is-allowed':'is-blocked'}">${c.limit_type==='unlimited'?'UNLIMITED':'LIMITED'}</span></dd></div>`:''}
+    ${c.hp_amount?`<div class="ch-rule"><dt>HP</dt><dd><span class="pc-chip is-allowed">${escapeHtml(c.hp_amount)} HP</span></dd></div>`:''}
+    <div class="ch-rule ch-rule-wide"><dt>WEAPONS ALLOWED</dt><dd class="pill-wrap">${weapons.length?weapons.map(x=>`<span class="pill">${escapeHtml(x)}</span>`).join(''):'<span class="pill pill-muted">ANY</span>'}</dd></div>
+    <div class="ch-rule ch-rule-wide"><dt>ACTIVE SKILLS</dt><dd class="pill-wrap">${skills.length?skills.map(x=>`<span class="pill pill-skill">${escapeHtml(x)}</span>`).join(''):'<span class="pill pill-muted">NO ACTIVE SKILLS</span>'}</dd></div>
+  </dl>`;
+}
+function acceptModalHtml(c){
+  if(!c)return acceptShell('Challenge','NOT AVAILABLE',`<div class="accept-msg is-bad"><b>THIS CHALLENGE IS NOT AVAILABLE</b><span>Challenges are deleted every day at 10:00 AM, or the challenge was cancelled. Open LIVE CHALLENGES to see the current ones.</span></div>`);
+  const code=escapeHtml(c.challenge_code||'CHALLENGE');
+  const status=String(c.status||'open'),open=status==='open',mine=isMyGuildName(c.guild_name);
+  const acc=challengeAccess(c),accepted=Boolean(acc&&acc.accepted_by),iAccepted=Boolean(acc&&acc.is_acceptor);
+  const summary=challengeSummaryHtml(c);
+  if(mine){
+    return acceptShell(code,'YOUR CHALLENGE',`${summary}<div class="accept-msg ${accepted?'is-ok':''}"><b>${accepted?`ACCEPTED BY ${escapeHtml(acc.accepted_by)}`:'WAITING FOR A PLAYER TO ACCEPT'}</b><span>${accepted?'Only this player can see your room ID and password.':'The room ID and password are shown only to the player who accepts.'}</span></div>${roomBoxHtml(acc,{editId:open?c.id:'',viewer:'owner'})}${accepterBoxHtml(c,acc)}`);
+  }
+  if(iAccepted){
+    const url=waLink(acc.contact,challengeWrongRoomText(c,acc));
+    const wa=url?`<a class="wa-btn wa-block" href="${url}" target="_blank" rel="noopener noreferrer">${WA_ICON}<span class="wa-txt"><b>CONTACT CHALLENGER ON WHATSAPP</b><small>${escapeHtml(formatContact(acc.contact))}</small></span></a>`:'';
+    return acceptShell(code,'YOU ACCEPTED THIS CHALLENGE',`${summary}<div class="accept-msg is-ok"><b>CHALLENGE ACCEPTED</b><span>Join this Free Fire room at the match time. Only you can see these details.</span></div>${roomBoxHtml(acc,{viewer:'player'})}<div class="accept-wa-note">ROOM ID OR PASSWORD NOT WORKING? CONTACT THE CHALLENGER:</div>${wa}`);
+  }
+  if(accepted){
+    return acceptShell(code,'ALREADY ACCEPTED',`${summary}<div class="accept-msg is-bad"><b>ACCEPTED BY ${escapeHtml(acc.accepted_by)}</b><span>This challenge now belongs to ${escapeHtml(acc.accepted_by)}. Only that player gets the room ID and password and can submit its result. Pick another open challenge.</span></div>`);
+  }
+  if(!open){
+    return acceptShell(code,'CHALLENGE CLOSED',`${summary}<div class="accept-msg is-bad"><b>${status==='result_pending'?'RESULT UNDER ADMIN REVIEW':'THIS CHALLENGE IS CLOSED'}</b><span>It cannot be accepted any more.</span></div>`);
+  }
+  if(!state.user||!guildApproved()){
+    return acceptShell(code,'ACCEPT CHALLENGE',`${summary}<div class="accept-msg is-bad"><b>YOUR PLAYER CANNOT ACCEPT YET</b><span>Only an approved, not banned player can accept challenges.</span></div>`);
+  }
+  return acceptShell(code,'ACCEPT CHALLENGE',`${summary}<div class="accept-msg"><b>READY TO PLAY?</b><span>Tap ACCEPT. You will get the Free Fire room ID, password and the challenger's WhatsApp number. Everybody else will only see that you accepted, and only you can submit the result.</span></div><div class="center-actions"><button type="button" class="btn btn-primary accept-go" data-action="do-accept" data-id="${escapeHtml(c.id)}">ACCEPT CHALLENGE</button></div><div id="accept-status" class="status"></div>`);
+}
+async function openAcceptModal(ref){
+  let c=findChallengeByRef(ref);
+  if(!c){await loadLiveChallenges();c=findChallengeByRef(ref);}
+  openModal(acceptModalHtml(c));
+}
+async function acceptChallengeAction(id,btn){
+  try{
+    if(btn){btn.disabled=true;btn.textContent='PLEASE WAIT…';}
+    const {data,error}=await db.rpc('ovo_accept_challenge',{p_ref:String(id)});
+    if(error)throw error;
+    state.access=state.access||new Map();
+    state.access.set(String(id),{challenge_id:String(id),accepted_by:data?.accepted_by||state.guild?.guild_name||'',is_acceptor:true,is_owner:false,room_id:data?.room_id||null,room_password:data?.room_password||null,contact:data?.contact||null,has_room:Boolean(data?.room_id)});
+    window.gvgPlayTone?.('sentChallenge');
+    clearSectionCache('member:challenges');
+    renderChallenges();fillResultChallenges();
+    openModal(acceptModalHtml(findChallengeByRef(id)));
+    loadLiveChallenges().then(()=>{const fresh=findChallengeByRef(id);if(fresh&&$('modal')?.querySelector('.accept-body'))openModal(acceptModalHtml(fresh));}).catch(()=>{});
+  }catch(error){
+    const msg=humanizeError(error);
+    if(/already accepted/i.test(msg)){
+      const before=findChallengeByRef(id);
+      await loadLiveChallenges();
+      state.access=state.access||new Map();
+      if(!state.access.get(String(id))?.accepted_by){const who=(/accepted by\s+(.+?)\.?\s*$/i.exec(msg)||[])[1]||'another player';state.access.set(String(id),{challenge_id:String(id),accepted_by:who,is_acceptor:false,is_owner:false});}
+      const cNow=findChallengeByRef(id)||before;
+      if(cNow&&!state.challenges.includes(cNow))state.challenges.push(cNow);
+      renderChallenges();
+      openModal(acceptModalHtml(cNow));
+      return;
+    }
+    if(btn){btn.disabled=false;btn.textContent='ACCEPT CHALLENGE';}
+    if($('accept-status'))showStatus('accept-status','error',msg);
+    window.gvgPlayTone?.('error');
+  }
+}
+
+/* ---- the challenge owner sets / edits the room id + password ---- */
+function openRoomEditor(id){
+  const c=state.challenges.find(x=>String(x.id)===String(id));
+  if(!c)return;
+  const acc=challengeAccess(c)||{};
+  openModal(acceptShell(escapeHtml(c.challenge_code||'CHALLENGE'),'FREE FIRE ROOM',`<form id="room-form" novalidate data-id="${escapeHtml(c.id)}"><div class="field-grid"><label>ROOM ID<input id="room-form-id" type="text" inputmode="numeric" maxlength="20" autocomplete="off" value="${escapeHtml(acc.room_id||'')}" placeholder="Room ID" required /></label><label>ROOM PASSWORD<input id="room-form-pass" type="text" maxlength="20" autocomplete="off" value="${escapeHtml(acc.room_password||'')}" placeholder="Room password" required /></label></div><div class="hint">Only the player who accepts your challenge can see these. They are never sent to the WhatsApp group.</div><div class="center-actions"><button id="room-form-save" class="btn btn-primary" type="submit">SAVE ROOM</button></div><div id="room-form-status" class="status"></div></form>`));
+}
+async function saveRoomForm(){
+  const form=$('room-form');if(!form)return;
+  const id=form.dataset.id,roomId=($('room-form-id')?.value||'').trim(),roomPass=($('room-form-pass')?.value||'').trim();
+  if(!OVO_ROOM_ID_RE.test(roomId))return showStatus('room-form-status','error','Room ID must be 3 to 20 letters or numbers, with no spaces.');
+  if(!OVO_ROOM_PASS_RE.test(roomPass))return showStatus('room-form-status','error','Room password must be 1 to 20 characters, with no spaces.');
+  try{
+    setBusy('room-form-save',true);
+    const {error}=await db.rpc('ovo_set_challenge_room',{p_ref:String(id),p_room_id:roomId,p_room_password:roomPass});
+    if(error)throw error;
+    clearSectionCache('member:challenges');
+    await loadLiveChallenges();
+    closeModal();
+  }catch(error){
+    showStatus('room-form-status','error',humanizeError(error));
+    setBusy('room-form-save',false,'SAVE ROOM');
+  }
+}
+async function saveRoomAfterPost(data,roomId,roomPass){
+  try{
+    const ref=data?.id||data?.challenge_code;
+    if(!ref)return ' Room NOT saved (challenge id missing). Open MY CHALLENGE and tap SET ROOM.';
+    const {error}=await db.rpc('ovo_set_challenge_room',{p_ref:String(ref),p_room_id:roomId,p_room_password:roomPass});
+    if(error){
+      if(OVO_MISSING_FN.test(String(error.message||error.code||error))){window.__ovoNoAccessRpc=true;return ' (Room feature is not switched on yet - database update pending.)';}
+      return ` Room NOT saved: ${humanizeError(error)} Open MY CHALLENGE and tap SET ROOM.`;
+    }
+    return ' Room ID & password saved.';
+  }catch{return ' Room NOT saved. Open MY CHALLENGE and tap SET ROOM.';}
+}
+
+/* ---- optional Player UID + logo typed at registration (saved as soon as the player row exists) ---- */
+function readPendingProfile(){try{return JSON.parse(localStorage.getItem(OVO_PROFILE_KEY)||'null');}catch{return null;}}
+function savePendingProfile(p){try{localStorage.setItem(OVO_PROFILE_KEY,JSON.stringify(p));return true;}catch{return false;}}
+function clearPendingProfile(){try{localStorage.removeItem(OVO_PROFILE_KEY);}catch{}}
+function readRegisterOptionalFields(){
+  const uid=String($('register-uid')?.value||'').replace(/\s+/g,'');
+  if(uid&&!/^\d{5,20}$/.test(uid))throw new Error('Player UID must be 5 to 20 digits, or leave it empty.');
+  const file=$('register-logo')?.files?.[0]||null;
+  if(file){
+    if(file.size>2*1024*1024)throw new Error('Player logo must be 2 MB or smaller, or leave it empty.');
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Use a JPG, PNG or WEBP image for the player logo, or leave it empty.');
+  }
+  return {uid,file};
+}
+function ovoBlobToDataUrl(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||''));r.onerror=()=>reject(r.error||new Error('Could not read the logo.'));r.readAsDataURL(blob);});}
+function ovoDataUrlToBlob(dataUrl){
+  const m=/^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(String(dataUrl||''));
+  if(!m||!m[2])throw new Error('Saved logo is not readable.');
+  const bin=atob(m[3]),bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return new Blob([bytes],{type:m[1]||'image/webp'});
+}
+async function stashPendingProfile({email,uid,file}){
+  if(!uid&&!file){clearPendingProfile();return;}
+  const p={email:String(email||'').trim().toLowerCase(),uid:uid||'',logoDataUrl:'',logoUrl:'',at:Date.now()};
+  if(file){
+    try{
+      const optimized=await compressImageForStorage(file,{maxDimension:640,targetBytes:320*1024,qualities:[0.86,0.80,0.74]});
+      p.logoDataUrl=await ovoBlobToDataUrl(optimized);
+    }catch(error){console.warn('Logo could not be prepared:',error);}
+  }
+  if(!savePendingProfile(p)){p.logoDataUrl='';savePendingProfile(p);} // browser storage full: keep at least the UID
+}
+async function applyPendingProfile(){
+  const p=readPendingProfile();
+  if(!p||!state.user||!state.guild||window.__ovoApplyingProfile)return;
+  if(String(p.email||'').toLowerCase()!==String(state.user.email||'').trim().toLowerCase())return;
+  if(Date.now()-Number(p.at||0)>14*24*3600*1000){clearPendingProfile();return;}
+  window.__ovoApplyingProfile=true;
+  try{
+    let logoUrl=p.logoUrl||null;
+    if(!logoUrl&&p.logoDataUrl){
+      try{
+        logoUrl=await uploadGuildLogo(ovoDataUrlToBlob(p.logoDataUrl));
+        p.logoUrl=logoUrl;savePendingProfile(p);
+      }catch(error){console.warn('Optional logo upload failed:',error?.message||error);}
+    }
+    if(!p.uid&&!logoUrl){clearPendingProfile();return;}
+    const {error}=await db.rpc('save_gvg_guild_profile',{p_guild_uid:p.uid||null,p_logo_url:logoUrl});
+    if(error)throw error;
+    clearPendingProfile();
+    clearSectionCache('member:guild-profiles');
+    try{await loadMyGuild();}catch{}
+  }catch(error){
+    // normally: the player is not approved yet. It is tried again automatically after approval.
+    console.info('Optional UID/logo will be saved after approval:',error?.message||error);
+  }finally{window.__ovoApplyingProfile=false;}
+}
+
+/* ---- link from the WhatsApp group:  https://your-site/?c=CHALLENGE-CODE ---- */
+function readPendingChallengeLink(){
+  try{
+    const o=JSON.parse(localStorage.getItem(OVO_LINK_KEY)||'null');
+    if(!o||!o.ref||Date.now()-Number(o.at||0)>18*3600*1000){localStorage.removeItem(OVO_LINK_KEY);return '';}
+    return String(o.ref);
+  }catch{return '';}
+}
+function clearPendingChallengeLink(){try{localStorage.removeItem(OVO_LINK_KEY);}catch{}}
+(function captureChallengeLink(){
+  try{
+    const url=new URL(location.href),ref=url.searchParams.get('c');
+    if(ref===null)return;
+    if(/^[A-Za-z0-9_-]{1,64}$/.test(ref))localStorage.setItem(OVO_LINK_KEY,JSON.stringify({ref,at:Date.now()}));
+    url.searchParams.delete('c');
+    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+  }catch{}
+})();
+function showChallengeLinkHint(){
+  const ref=readPendingChallengeLink();
+  if(ref)showStatus('login-status','info',`You opened challenge ${ref}. Login (or create your player account) to accept it and get the room ID and password.`);
+}
+async function openPendingChallengeLink(){
+  const ref=readPendingChallengeLink();
+  if(!ref||!state.user||!memberDashboardAllowed())return; // not approved yet: the link is kept and opens after approval
+  clearPendingChallengeLink();
+  openMemberSection('challenges');
+  await loadLiveChallenges();
+  openModal(acceptModalHtml(findChallengeByRef(ref)));
+}
+
+document.addEventListener('click',e=>{
+  const el=e.target.closest?.('[data-action]');if(!el)return;
+  const a=el.dataset.action;
+  if(a==='open-accept'){e.preventDefault();openAcceptModal(el.dataset.id);}
+  else if(a==='do-accept'){e.preventDefault();acceptChallengeAction(el.dataset.id,el);}
+  else if(a==='edit-room'){e.preventDefault();openRoomEditor(el.dataset.id);}
+  else if(a==='copy-text'){e.preventDefault();copyTextToClipboard(el.dataset.text||'',el);}
+});
+document.addEventListener('submit',e=>{if(e.target?.id==='room-form'){e.preventDefault();saveRoomForm();}});
+
 (async function boot(){
   renderRules();renderWeaponSkillChoices();
   const {data:{session}}=await db.auth.getSession();
   if(session){state.user=session.user;clearSectionCache('member:');await loadMyGuild();await completePendingRegistration();await enterMember({skipGuildReload:true});syncRegisterNav();}
-  else{state.user=null;state.guild=null;syncRegisterNav();openView('public');await restoreGuest();}
+  else{state.user=null;state.guild=null;syncRegisterNav();openView('public');await restoreGuest();showChallengeLinkHint();}
   await restoreAdmin();
   if(window.gvgSplashHide) window.gvgSplashHide();
 })();

@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=45.2-pro" />
+  <link rel="stylesheet" href="./style.css?v=46.2-pro" />
 </head>
 <body>
   <div id="gvg-splash" role="presentation" aria-hidden="true">
@@ -113,7 +113,8 @@
           <div class="login-brand"><img src="7th-universe-1v1-logo.jpg" alt="7TH UNIVERSE logo" /><div><strong>CREATE ACCOUNT</strong><span>7TH UNIVERSE 1V1 PLAYER</span></div></div>
           <div class="login-head"><div class="kicker">New Player</div><h1 class="title">REGISTER</h1><p>One account = one player. Use your Free Fire UID and a valid contact number.</p></div>
           <form id="register-form" novalidate style="margin-top:17px">
-            <div class="field-grid"><label>PLAYER NAME<input id="register-guild" type="text" maxlength="30" placeholder="Letters and numbers only, e.g. ELITE FORCE" autocomplete="off" required /></label><label>CONTACT NUMBER<input id="register-contact" type="tel" maxlength="30" placeholder="03XXXXXXXXX" required /></label><label class="full">ACCOUNT EMAIL<input id="register-email" type="email" autocomplete="email" placeholder="player@example.com" required /></label><label class="full">PASSWORD<input id="register-password" type="password" autocomplete="new-password" minlength="8" placeholder="Minimum 8 characters" required /></label><label class="full">CONFIRM PASSWORD<input id="register-password-confirm" type="password" autocomplete="new-password" minlength="8" placeholder="Re-enter password" required /></label></div>
+            <div class="field-grid"><label>PLAYER NAME<input id="register-guild" type="text" maxlength="30" placeholder="Letters and numbers only, e.g. ELITE FORCE" autocomplete="off" required /></label><label>CONTACT NUMBER<input id="register-contact" type="tel" maxlength="30" placeholder="03XXXXXXXXX" required /></label><label class="full">ACCOUNT EMAIL<input id="register-email" type="email" autocomplete="email" placeholder="player@example.com" required /></label><label class="full">PASSWORD<input id="register-password" type="password" autocomplete="new-password" minlength="8" placeholder="Minimum 8 characters" required /></label><label class="full">CONFIRM PASSWORD<input id="register-password-confirm" type="password" autocomplete="new-password" minlength="8" placeholder="Re-enter password" required /></label><label>PLAYER UID <span class="optional-tag">OPTIONAL</span><input id="register-uid" type="text" inputmode="numeric" maxlength="20" placeholder="Your Free Fire UID" autocomplete="off" /></label><label>PLAYER LOGO <span class="optional-tag">OPTIONAL</span><input id="register-logo" type="file" accept="image/jpeg,image/png,image/webp" /></label></div>
+            <div class="hint">UID and logo are optional. You can also add or change them later in your profile. The logo must be a JPG, PNG or WEBP of 2 MB or less.</div>
             <div class="center-actions"><button class="btn btn-primary" type="submit">CREATE ACCOUNT</button><button id="back-login" class="btn btn-ghost" type="button">BACK TO LOGIN</button></div>
             <div id="register-status" class="status"></div>
             <div class="hint hint-center">A verification code will be emailed to you. Your player is submitted for admin approval only after you enter the correct code.</div>
@@ -198,13 +199,13 @@
           </div>
           <div id="challenge-view-live">
             <div class="card">
-              <div class="panel-head"><div><div class="kicker">Live Arena</div><h3>LIVE CHALLENGES</h3><div class="subtle">Open player challenges of the current daily cycle. Tap the WhatsApp button on a challenge to chat privately with that player player.</div></div><span id="live-challenge-count" class="badge badge-blue">LIVE</span></div>
+              <div class="panel-head"><div><div class="kicker">Live Arena</div><h3>LIVE CHALLENGES</h3><div class="subtle">Open player challenges of the current daily cycle. Tap ACCEPT CHALLENGE on a challenge to get its Free Fire room ID, password and the challenger's WhatsApp number.</div></div><span id="live-challenge-count" class="badge badge-blue">LIVE</span></div>
               <div id="live-challenge-list" class="challenge-list"><div class="empty">Loading live challenges...</div></div>
             </div>
           </div>
           <div id="challenge-view-mine" class="hidden">
             <div class="card">
-              <div class="panel-head"><div><div class="kicker">Post a Challenge</div><h3>MY CHALLENGE</h3><div class="subtle">Post a new challenge from 10:00 AM until 11:59 PM. Other players contact you directly on WhatsApp.</div></div><span class="badge badge-gold">10 AM &ndash; 12 AM</span></div>
+              <div class="panel-head"><div><div class="kicker">Post a Challenge</div><h3>MY CHALLENGE</h3><div class="subtle">Post a new challenge from 10:00 AM until 11:59 PM. A player who accepts your challenge sees your Free Fire room ID, password and WhatsApp number. Nobody else does.</div></div><span class="badge badge-gold">10 AM &ndash; 12 AM</span></div>
               <form id="challenge-form" novalidate>
               <div class="field-grid"><div class="full">
                 <label for="challenge-time-picker">MATCH TIME</label>
@@ -236,6 +237,9 @@
               </select>
               <div id="hp-grid" class="ff-grid ff-grid-2"></div>
               <div class="hint">Choose 200 HP or 500 HP for this match.</div>
+              <label class="full" style="margin-top:14px">FREE FIRE ROOM</label>
+              <div class="field-grid"><label>ROOM ID<input id="challenge-room-id" type="text" inputmode="numeric" maxlength="20" placeholder="Room ID" autocomplete="off" required /></label><label>ROOM PASSWORD<input id="challenge-room-pass" type="text" maxlength="20" placeholder="Room password" autocomplete="off" required /></label></div>
+              <div class="hint">Create the custom room in Free Fire first, then type its ID and password here. They are shown ONLY to the player who accepts your challenge, never in the WhatsApp group.</div>
               <label style="margin-top:14px">ACTIVE SKILLS</label><div id="skill-grid" class="ff-grid ff-grid-3"></div>
               <div class="split-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:13px"><button id="challenge-submit" class="btn btn-primary" type="submit">POST CHALLENGE</button></div>
               <div id="challenge-status" class="status"></div>
@@ -261,7 +265,7 @@
           </div>
           <div id="result-view-mine" class="hidden">
             <div class="card">
-              <div class="panel-head"><div><div class="kicker">Verified Records</div><h3>MY RESULTS</h3><div class="subtle">Either player involved in the challenge may submit the result. Upload exactly one clear result screenshot.</div></div><span class="badge badge-gold">ADMIN REVIEW</span></div>
+              <div class="panel-head"><div><div class="kicker">Verified Records</div><h3>MY RESULTS</h3><div class="subtle">Only the two players of an accepted challenge may submit its result. Upload exactly one clear result screenshot.</div></div><span class="badge badge-gold">ADMIN REVIEW</span></div>
               <form id="result-form" novalidate>
               <div class="field-grid"><label class="full">CHALLENGE<select id="result-challenge" required><option value="">Select an active challenge</option></select></label><label>WINNER PLAYER<div class="autocomplete-wrap"><input id="result-winner" type="text" maxlength="80" placeholder="Enter winner player name" autocomplete="off" required /><div id="result-winner-suggestions" class="autocomplete-list"></div></div></label><label>LOSER PLAYER<div class="autocomplete-wrap"><input id="result-loser" type="text" maxlength="80" placeholder="Enter loser player name" autocomplete="off" required /><div id="result-loser-suggestions" class="autocomplete-list"></div></div></label><label class="full">SCORE<input id="result-score" type="text" maxlength="80" placeholder="Example: 6 - 4" required /></label><label class="full">RESULT PROOF IMAGE<input id="result-image-1" type="file" accept="image/jpeg,image/png,image/webp" required /></label></div>
               <div class="hint">Upload one clear screenshot showing the final match result. A player can play a maximum of 7 matches per day (as winner or loser). After 10:00 AM the daily challenge expires.</div>
@@ -700,7 +704,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
 (function(){
-  window.__GVG_HTML_VERSION='39.0';
+  window.__GVG_HTML_VERSION='40.2';
   function show(msg){
     try{
       var d=document.getElementById('gvg-fatal');
@@ -726,7 +730,7 @@
   });
 })();
 </script>
-<script src="config.js"></script><script src="./script.js?v=48.2-pro"></script>
+<script src="config.js"></script><script src="./script.js?v=49.2-pro"></script>
   <div id="app-dialog-backdrop" class="app-dialog-backdrop" aria-hidden="true"><div id="app-dialog" class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title"></div></div>
 
 </body>
