@@ -1,4 +1,4 @@
-window.__GVG_SCRIPT_VERSION='40.2';
+window.__GVG_SCRIPT_VERSION='50.0';
 /*
   7TH UNIVERSE GVG — FINAL FRONTEND
   Uses two isolated Supabase Auth clients so the Admin browser session
@@ -508,6 +508,7 @@ function openMemberSection(name){
     loadSectionCached('member:approved-results',loadApprovedResults,15000),
     loadSectionCached('member:my-results',loadMyResultSubmissions,15000)
   ]);
+  if(section==='guess') guessOpen();
   if(section==='ranking') setRankingMode(state.rankingMode || 'current-week');
   if(section==='registered-guilds') loadSectionCached('member:registered-guilds',loadRegisteredGuilds,30000);
   if(section==='rules') loadRules();
@@ -1226,6 +1227,257 @@ function challengeWhatsAppText(c){
   const skills=(c.active_skills||[]).length?(c.active_skills||[]).join(', '):'no active skills';
   return `Hello! I am the player of ${me} (7TH UNIVERSE 1V1). We accept your challenge ${c.challenge_code||''} at ${formatTime(c.match_time)}.\nWeapons: ${weapons}${pc?`\n${pc}`:''}${c.hp_amount?`\nHP: ${c.hp_amount}`:''}\nActive skills: ${skills}\nPlease confirm the match.`;
 }
+/* ===== v50: title frames (crowns / trophy) + title messages ===== */
+var TT_LABELS=['','BRONZE','SILVER','GOLD','PLATINUM','DIAMOND'];
+var TT_LIMITS=[0,10,20,30,40,50];
+var TT_CROWN='<svg class="tt-cr" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><path d="M2 15 1 3l6 5 5-7 5 7 6-5-1 12z"/></svg>';
+/* Title text -> frame kind. Bronze..Diamond = t1..t5 (1..5 crowns). Any other title = champion (w = weekly, m = monthly, trophy). */
+function ttKind(text){
+  const t=String(text||'').trim(); if(!t) return null;
+  const n=titleTierFromText(t);
+  if(n) return {k:'t'+n,n};
+  return {k:/MONTHLY/i.test(t)?'m':'w',n:0};
+}
+function ttFor(name){const info=state.badgeByGuild&&state.badgeByGuild.get(normalizeGuild(name||''));return ttKind(info&&info.title);}
+function ttAttr(kd){return kd?` data-tt="${kd.k}"`:'';}
+function ttTopHtml(kd){
+  if(!kd) return '';
+  return kd.n?`<span class="tt-top" aria-hidden="true">${TT_CROWN.repeat(kd.n)}</span>`:'<span class="tt-top tt-cup" aria-hidden="true">&#127942;</span>';
+}
+function ttSide(label,name,cls){const kd=ttFor(name);return `<div class="${cls}${kd?' has-tt':''}"${ttAttr(kd)}>${ttTopHtml(kd)}<small>${label}</small><strong>${escapeHtml(name)}</strong></div>`;}
+function ttTeam(cls,name,tag){const kd=ttFor(name);return `<div class="team ${cls}${kd?' has-tt':''}"${ttAttr(kd)}>${ttTopHtml(kd)}<strong>${escapeHtml(name)}</strong><small>${tag}</small></div>`;}
+/* Challenge / result cards need the title list. Load it once if the All Players page has not done it yet. */
+var ttLoading=null;
+function ttEnsure(){
+  if(state.badgeByGuild||ttLoading) return;
+  ttLoading=Promise.resolve(readRpc('get_gvg_badges_v2')).then(r=>{
+    if(r&&!r.error&&r.data!=null){applyBadgeData(r.data);try{renderChallenges();}catch{}try{renderLiveResults();}catch{}}
+  }).catch(()=>{}).finally(()=>{ttLoading=null;});
+}
+
+/* Title messages: a rank-title holder writes one short message per week; every player sees it once. */
+var TM_SEEN_KEY='ovo-tmsg-seen';
+function tmSeen(){try{const a=JSON.parse(localStorage.getItem(TM_SEEN_KEY)||'[]');return Array.isArray(a)?a:[];}catch{return [];}}
+function tmMarkSeen(id){try{const a=tmSeen().filter(x=>x!==id);a.push(id);localStorage.setItem(TM_SEEN_KEY,JSON.stringify(a.slice(-80)));}catch{}}
+var tmQueue=[],tmShowing=false,tmLastCheck=0;
+async function tmCheck(force){
+  if(tmShowing) return;
+  const now=Date.now(); if(!force&&now-tmLastCheck<5*60*1000) return; tmLastCheck=now;
+  try{
+    const res=await readRpc('get_title_messages');
+    if(!res||res.error||!Array.isArray(res.data)) return;
+    const seen=new Set(tmSeen());
+    const fresh=res.data.filter(m=>m&&m.id!=null&&!seen.has(m.id)).sort((a,b)=>a.id-b.id);
+    if(!fresh.length) return;
+    fresh.slice(0,-4).forEach(m=>tmMarkSeen(m.id));
+    tmQueue=fresh.slice(-4); tmNext();
+  }catch(error){console.warn('Title messages:',error);}
+}
+function tmNext(){
+  const m=tmQueue.shift(); if(!m){tmShowing=false;return;}
+  tmShowing=true; tmMarkSeen(m.id);
+  const old=document.getElementById('tmsg-pop'); if(old) old.remove();
+  const tier=Math.min(5,Math.max(1,Number(m.tier)||1)), kd={k:'t'+tier,n:tier};
+  const el=document.createElement('div'); el.id='tmsg-pop'; el.className='tmsg-pop'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','Message from a title holder');
+  const logo=m.logo?`<img src="${escapeHtml(m.logo)}" alt="" />`:`<span class="tmsg-ini">${escapeHtml(String(m.name||'?').trim().charAt(0).toUpperCase())}</span>`;
+  el.innerHTML=`<div class="tmsg-card" data-tt="${kd.k}">${ttTopHtml(kd)}<div class="tmsg-from"><span class="tmsg-av">${logo}</span><span class="tmsg-who"><b>${escapeHtml(m.name||'PLAYER')}</b><small>${TT_LABELS[tier]} TITLE HOLDER</small></span></div><div class="tmsg-box"><p>${escapeHtml(m.body||'')}</p></div><div class="tmsg-bar"><i></i></div><button type="button" class="tmsg-x">CLOSE</button></div>`;
+  document.body.appendChild(el);
+  const dur=Math.min(12000,5000+String(m.body||'').length*90);
+  let timer=0; const close=()=>{clearTimeout(timer);el.remove();setTimeout(tmNext,350);};
+  el.querySelector('.tmsg-x').addEventListener('click',close);
+  el.addEventListener('click',e=>{if(e.target===el)close();});
+  try{el.querySelector('.tmsg-bar i').animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration:dur,fill:'forwards',easing:'linear'});}catch{}
+  try{el.querySelector('.tmsg-card').animate([{opacity:0,transform:'translateY(14px) scale(.96)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'});}catch{}
+  timer=setTimeout(close,dur);
+}
+async function loadTitleMessageCard(){
+  const box=$('tmsg-body'); if(!box||!state.user||!state.guild) return;
+  try{
+    const {data,error}=await db.rpc('get_my_title_message_info');
+    if(error) throw error;
+    renderTitleMessageCard((Array.isArray(data)?data[0]:data)||{});
+  }catch(error){
+    console.warn('Title message card:',error);
+    box.innerHTML='<div class="empty">Title messages are not available yet.</div>';
+  }
+}
+function renderTitleMessageCard(d){
+  const box=$('tmsg-body'),badge=$('tmsg-badge'); if(!box) return;
+  const tier=Math.min(5,Math.max(0,Number(d.tier)||0)), limit=TT_LIMITS[tier]||0;
+  const ladder=`<div class="tmsg-ladder">${[1,2,3,4,5].map(n=>`<span data-tt="t${n}" class="${n<=tier?'got':''}"><b>${TT_LABELS[n]}</b><em>${TT_LIMITS[n]}</em></span>`).join('')}</div>`;
+  if(badge) badge.textContent=tier?`${TT_LABELS[tier]} \u2022 ${limit} LETTERS`:'LOCKED';
+  if(!tier){box.innerHTML=`<div class="hint">Earn a rank title (finish all 20 Bronze badges) to send one short message that every player sees. Higher titles allow longer messages.</div>${ladder}`;return;}
+  if(d.sent){box.innerHTML=`<div class="tmsg-sent"><small>SENT THIS WEEK</small><p>${escapeHtml(d.last_body||'')}</p></div><div class="hint">Every player sees it once. Your next message opens on Sunday at 10:00 AM (Pakistan time).</div>${ladder}`;return;}
+  box.innerHTML=`<form id="tmsg-form" novalidate><label class="tmsg-label">YOUR MESSAGE &bull; MAX ${limit} LETTERS<textarea id="tmsg-text" rows="2" maxlength="${limit}" placeholder="Write something short..." autocomplete="off"></textarea></label><div class="tmsg-count" id="tmsg-count">0/${limit}</div><div class="split-actions"><button id="tmsg-send" class="btn btn-primary" type="submit">SEND TO EVERYONE</button></div><div id="tmsg-status" class="status"></div></form><div class="hint">Shown once to every player with your name and logo, then it closes by itself. One message per week. No links or phone numbers.</div>${ladder}`;
+}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='tmsg-text'){const c=$('tmsg-count');if(c)c.textContent=`${[...e.target.value].length}/${e.target.maxLength}`;}});
+document.addEventListener('submit',async e=>{
+  if(!e.target||e.target.id!=='tmsg-form') return;
+  e.preventDefault(); clearStatus('tmsg-status');
+  const text=String($('tmsg-text')?.value||'').replace(/\s+/g,' ').trim();
+  if(!text) return showStatus('tmsg-status','error','Write your message first.');
+  if(!await appConfirm(`Send this message to every player?\n\n"${text}"\n\nEveryone sees it once. You can send only one message per week.`,{title:'Send message',confirmText:'SEND'})) return;
+  try{
+    setBusy('tmsg-send',true,'SENDING');
+    const {error}=await db.rpc('submit_title_message',{p_text:text});
+    if(error) throw error;
+    await loadTitleMessageCard();
+    showStatus('tmsg-status','ok','Message sent. Everyone will see it once.');
+    setTimeout(()=>tmCheck(true),800);
+  }catch(error){showStatus('tmsg-status','error',humanizeError(error));}
+  finally{setBusy('tmsg-send',false,'SEND TO EVERYONE');}
+});
+(function(){
+  const boot=()=>{setTimeout(()=>tmCheck(true),3500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tmCheck(false);});};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();
+
+/* ===== v50: GUESS NUMBER (one game a day, +3 points for a correct guess, Top 10 + Today) ===== */
+var GN={st:null,input:'',pick:0,busy:false,tab:'',scope:'week',fetchedAt:0,tickId:0,shakeId:0};
+var GN_RANGES={100:5,500:8,1000:10};
+var gnCtx=null;
+function gnSoundOn(){try{return localStorage.getItem('gvg-sound-v1')!=='off';}catch{return true;}}
+function gnAudio(){
+  if(!gnCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;try{gnCtx=new AC();}catch{return null;}}
+  if(gnCtx.state==='suspended'){try{gnCtx.resume();}catch{}}
+  return gnCtx;
+}
+function gnSound(kind){
+  if(!gnSoundOn()) return; const c=gnAudio(); if(!c) return; const t=c.currentTime;
+  const tone=(f,s,d,type,v,to)=>{try{const o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t+s);if(to)o.frequency.exponentialRampToValueAtTime(to,t+s+d);g.gain.setValueAtTime(0.0001,t+s);g.gain.exponentialRampToValueAtTime(v||.1,t+s+.02);g.gain.exponentialRampToValueAtTime(0.0001,t+s+d);o.connect(g);g.connect(c.destination);o.start(t+s);o.stop(t+s+d+.05);}catch{}};
+  if(kind==='key') tone(660,0,.05,'square',.04);
+  else if(kind==='start'){tone(440,0,.08,'square',.06);tone(660,.09,.12,'square',.06);}
+  else if(kind==='wrong'){tone(190,0,.22,'sawtooth',.15,110);tone(150,.2,.3,'sawtooth',.15,80);}
+  else if(kind==='win'){[523,659,784,1047].forEach((f,i)=>tone(f,i*.11,.22,'triangle',.13));tone(1319,.46,.5,'triangle',.13);}
+  else if(kind==='lose'){[392,330,262,196].forEach((f,i)=>tone(f,i*.16,.3,'sawtooth',.11));}
+}
+function gnBuzz(p){try{if(navigator.vibrate)navigator.vibrate(p);}catch{}}
+function gnFmtTime(sec){sec=Math.max(0,Math.ceil(sec));const p=n=>String(n).padStart(2,'0');return `${p(Math.floor(sec/3600))}:${p(Math.floor(sec%3600/60))}:${p(sec%60)}`;}
+function gnLeft(){const st=GN.st;if(!st)return 0;return Math.max(0,(Number(st.seconds_left)||0)-(Date.now()-GN.fetchedAt)/1000);}
+function gnErr(error){const m=String(error&&error.message||error||'');if(/could not find the function|does not exist|schema cache|not found|404/i.test(m))return 'Guess Number is not available yet.';return humanizeError(error);}
+function gnHistHtml(list){return (list||[]).map(h=>`<span class="gn-h ${h.h==='high'?'hi':h.h==='hit'?'hit':'lo'}">${Number(h.n)} ${h.h==='high'?'&#9660;':h.h==='hit'?'&#10004;':'&#9650;'}</span>`).join('');}
+function gnHintHtml(h){return h==='high'?'<b class="hi">&#9660; TOO HIGH</b><span>You guessed a bigger number</span>':'<b class="lo">&#9650; TOO LOW</b><span>You guessed a smaller number</span>';}
+function gnStartHtml(){
+  const r=GN.pick;
+  const cards=[100,500,1000].map(n=>`<button type="button" class="gn-range${r===n?' on':''}" data-gn-range="${n}"><span class="gn-rg"><small>NUMBER FROM</small><b>1 &ndash; ${n}</b></span><span class="gn-rc"><b>${GN_RANGES[n]}</b><small>CHANCES</small></span></button>`).join('');
+  return `<div class="gn-card"><div class="gn-lead">CHOOSE YOUR RANGE</div><div class="gn-ranges">${cards}</div><button type="button" class="btn btn-primary gn-start" data-gn-start ${r?'':'disabled'}>START GAME</button><div id="gn-status" class="status"></div><div class="gn-note">One game per day. A correct guess gives you +3 points. If you leave, your game stays saved.</div></div>`;
+}
+function gnPlayHtml(st){
+  const max=Number(st.max_tries)||0,used=Number(st.tries)||0,range=Number(st.range_max)||0;
+  const pips=Array.from({length:max},(_,i)=>`<i class="${i<used?'used':'on'}"></i>`).join('');
+  const hist=st.history||[],last=hist[hist.length-1];
+  const hint=last?gnHintHtml(last.h):'<span class="gn-idle">Type a number and press GO</span>';
+  const keys=['1','2','3','4','5','6','7','8','9','del','0','go'].map(k=>k==='del'?'<button type="button" class="gn-key gn-del" data-gn-key="del" aria-label="Delete">&#9003;</button>':k==='go'?'<button type="button" class="gn-key gn-go" data-gn-go>GO</button>':`<button type="button" class="gn-key" data-gn-key="${k}">${k}</button>`).join('');
+  return `<div class="gn-card"><div class="gn-meta"><span class="gn-chip">1 &ndash; ${range}</span><span class="gn-chances"><small>CHANCES LEFT ${max-used}</small><span class="gn-pips">${pips}</span></span></div><div class="gn-led" id="gn-led"><span id="gn-led-num">${GN.input||'&ndash;&ndash;&ndash;'}</span></div><div class="gn-hint" id="gn-hint">${hint}</div><div class="gn-hist">${gnHistHtml(hist)}</div><div class="gn-pad">${keys}</div><div id="gn-status" class="status"></div></div>`;
+}
+function gnDoneHtml(st){
+  const won=st.status==='won';
+  return `<div class="gn-card gn-done ${won?'win':'lose'}"><div class="gn-big">${won?'&#129395;':'&#128517;'}</div><div class="gn-verdict">${won?'CORRECT!':'BAD LUCK'}</div><div class="gn-sub">${won?`You found ${Number(st.secret)} in ${Number(st.tries)}/${Number(st.max_tries)} tries.`:`The number was ${Number(st.secret)}. Try next time!`}</div>${won?'<div class="gn-pts">+3 POINTS</div>':''}<div class="gn-hist">${gnHistHtml(st.history)}</div><div class="gn-next"><small>NEXT GAME IN</small><b id="gn-timer">${gnFmtTime(gnLeft())}</b><small>Resets every day at 10:00 AM</small></div></div>`;
+}
+function gnRender(){
+  const box=$('gn-stage'); if(!box) return;
+  const st=GN.st;
+  if(!st) box.innerHTML='<div class="empty">Loading your game...</div>';
+  else if(st.status==='none') box.innerHTML=gnStartHtml();
+  else if(st.status==='playing') box.innerHTML=gnPlayHtml(st);
+  else box.innerHTML=gnDoneHtml(st);
+  gnTickStart();
+}
+function gnSet(d){GN.st=(Array.isArray(d)?d[0]:d)||null;GN.fetchedAt=Date.now();GN.input='';gnRender();}
+function gnFail(error){const m=gnErr(error);if($('gn-status'))showStatus('gn-status','error',m);else{const box=$('gn-stage');if(box)box.innerHTML=`<div class="empty">${escapeHtml(m)}</div>`;}}
+function gnShake(id){const el=$(id);if(!el)return;try{el.animate([{transform:'translateX(0)'},{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:380});}catch{}}
+async function gnLoad(){
+  try{const {data,error}=await db.rpc('guess_get_state');if(error)throw error;gnSet(data);}
+  catch(error){const box=$('gn-stage');if(box)box.innerHTML=`<div class="empty">${escapeHtml(gnErr(error))}</div>`;}
+}
+async function gnStart(){
+  if(!GN.pick||GN.busy) return; GN.busy=true;
+  try{const {data,error}=await db.rpc('guess_start',{p_range:GN.pick});if(error)throw error;gnSet(data);gnSound('start');}
+  catch(error){gnFail(error);}finally{GN.busy=false;}
+}
+function gnKey(k){
+  const st=GN.st; if(!st||st.status!=='playing'||GN.busy) return;
+  const maxLen=String(st.range_max).length;
+  if(k==='del') GN.input=GN.input.slice(0,-1); else if(GN.input.length<maxLen) GN.input=(GN.input==='0'?'':GN.input)+k;
+  gnSound('key');
+  const el=$('gn-led-num'); if(el) el.innerHTML=GN.input||'&ndash;&ndash;&ndash;';
+}
+async function gnSubmit(){
+  const st=GN.st; if(!st||st.status!=='playing'||GN.busy) return;
+  const n=parseInt(GN.input,10);
+  if(!Number.isFinite(n)||n<1||n>st.range_max){showStatus('gn-status','error',`Enter a number from 1 to ${st.range_max}.`);gnSound('wrong');gnBuzz([40,30,40]);gnShake('gn-led');return;}
+  GN.busy=true;
+  try{
+    const {data,error}=await db.rpc('guess_try',{p_number:n});
+    if(error) throw error;
+    const d=(Array.isArray(data)?data[0]:data)||{};
+    gnSet(d);
+    if(d.status==='won'){gnSound('win');gnBuzz([80,40,80,40,160]);}
+    else if(d.status==='lost'){gnSound('lose');gnBuzz([200]);}
+    else{gnSound('wrong');gnBuzz([60,40,60]);gnShake('gn-led');}
+  }catch(error){gnFail(error);gnSound('wrong');gnShake('gn-led');}
+  finally{GN.busy=false;}
+}
+function gnTickStart(){
+  clearInterval(GN.tickId); GN.tickId=0;
+  if(!GN.st||GN.st.status==='none'||GN.st.status==='playing') return;
+  GN.tickId=setInterval(()=>{
+    if(document.hidden||state.memberSection!=='guess') return;
+    const left=gnLeft(),el=$('gn-timer'); if(el) el.textContent=gnFmtTime(left);
+    if(left<=0){clearInterval(GN.tickId);GN.tickId=0;gnLoad();}
+  },1000);
+}
+function gnTabsPaint(){document.querySelectorAll('.gn-tab').forEach(b=>{const on=b.dataset.gnTab===GN.tab;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});}
+function gnAvatar(r){return r.logo?`<span class="gn-av"><img src="${escapeHtml(r.logo)}" alt="" loading="lazy" /></span>`:`<span class="gn-av"><b>${escapeHtml(String(r.name||'?').trim().charAt(0).toUpperCase())}</b></span>`;}
+function gnTopHtml(rows){
+  const sc=`<span class="gn-scope"><button type="button" class="${GN.scope==='week'?'on':''}" data-gn-scope="week">THIS WEEK</button><button type="button" class="${GN.scope==='all'?'on':''}" data-gn-scope="all">ALL TIME</button></span>`;
+  const head=`<div class="gn-ph"><b>&#127942; TOP 10 GUESSERS</b>${sc}</div>`;
+  if(!rows.length) return head+'<div class="empty">No correct guesses yet. Be the first!</div>';
+  const medal=['&#129351;','&#129352;','&#129353;'];
+  return head+rows.map((r,i)=>`<div class="gn-row${i<3?' top'+(i+1):''}${isMyGuildName(r.name)?' me':''}"><span class="gn-rk">${i<3?medal[i]:i+1}</span>${gnAvatar(r)}<span class="gn-nm"><b>${escapeHtml(r.name)}</b><small>${Number(r.plays)||0} played &bull; ${Number(r.rate)||0}% correct</small></span><span class="gn-sc"><b>${Number(r.wins)||0}</b><small>CORRECT</small></span></div>`).join('');
+}
+function gnTodayHtml(d){
+  const rows=Array.isArray(d.rows)?d.rows:[];
+  const head=`<div class="gn-ph"><b>&#128203; TODAY</b><span class="gn-cnt"><i class="ok">${Number(d.won)||0} RIGHT</i><i class="no">${Number(d.lost)||0} WRONG</i></span></div>`;
+  if(!rows.length) return head+'<div class="empty">Nobody has finished a game yet today.</div>';
+  return head+rows.map(r=>{const won=r.status==='won';return `<div class="gn-row ${won?'right':'wrong'}${isMyGuildName(r.name)?' me':''}"><span class="gn-rk">${won?'&#10004;':'&#10006;'}</span>${gnAvatar(r)}<span class="gn-nm"><b>${escapeHtml(r.name)}</b><small>1 &ndash; ${Number(r.range_max)||0}</small></span><span class="gn-sc ${won?'ok':'no'}"><b>${won?`${Number(r.tries)}/${Number(r.max_tries)}`:'MISSED'}</b><small>${won?'TRIES':'BAD LUCK'}</small></span></div>`;}).join('');
+}
+async function gnTab(tab,refresh){
+  const panel=$('gn-panel'); if(!panel) return;
+  if(!refresh&&GN.tab===tab){GN.tab='';panel.hidden=true;gnTabsPaint();return;}
+  GN.tab=tab; panel.hidden=false; gnTabsPaint();
+  panel.innerHTML='<div class="empty">Loading...</div>';
+  try{
+    if(tab==='top'){const {data,error}=await db.rpc('guess_leaderboard',{p_scope:GN.scope});if(error)throw error;panel.innerHTML=gnTopHtml(Array.isArray(data)?data:[]);}
+    else{const {data,error}=await db.rpc('guess_today');if(error)throw error;panel.innerHTML=gnTodayHtml((Array.isArray(data)?data[0]:data)||{});}
+  }catch(error){panel.innerHTML=`<div class="empty">${escapeHtml(gnErr(error))}</div>`;}
+}
+/* The two buttons on the top right shake up and down for a moment every few seconds (short bursts, not a running animation). */
+function gnShakeStart(){
+  clearInterval(GN.shakeId); GN.shakeId=0;
+  try{if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;}catch{}
+  const go=()=>{
+    if(document.hidden||state.memberSection!=='guess') return;
+    document.querySelectorAll('.gn-tab').forEach((b,i)=>{try{b.animate([{transform:'translateY(0)'},{transform:'translateY(-4px)'},{transform:'translateY(3px)'},{transform:'translateY(-3px)'},{transform:'translateY(2px)'},{transform:'translateY(0)'}],{duration:520,delay:i*140,easing:'ease-in-out'});}catch{}});
+  };
+  setTimeout(go,600); GN.shakeId=setInterval(go,3200);
+}
+function guessOpen(){
+  GN.tab=''; const p=$('gn-panel'); if(p) p.hidden=true; gnTabsPaint();
+  gnShakeStart(); gnLoad();
+}
+document.addEventListener('click',e=>{
+  const t=e.target&&e.target.closest?e.target.closest('[data-gn-range],[data-gn-start],[data-gn-key],[data-gn-go],[data-gn-tab],[data-gn-scope]'):null;
+  if(!t) return;
+  const d=t.dataset;
+  if(d.gnRange){GN.pick=Number(d.gnRange);gnSound('key');gnRender();}
+  else if('gnStart' in d){gnStart();}
+  else if(d.gnKey){gnKey(d.gnKey);}
+  else if('gnGo' in d){gnSubmit();}
+  else if(d.gnTab){gnTab(d.gnTab);}
+  else if(d.gnScope){GN.scope=d.gnScope;gnTab('top',true);}
+});
+
 function challengeCardHtml(c){
   const status=String(c.status||'open'),open=status==='open',mine=isMyGuildName(c.guild_name);
   const weapons=c.weapons||[],skills=c.active_skills||[];
@@ -1247,9 +1499,9 @@ function challengeCardHtml(c){
   return `<article class="challenge-card" data-state="${escapeHtml(status)}"${mine?' data-mine="1"':''}>
     <header class="ch-top"><span class="ch-code">${escapeHtml(c.challenge_code||'CHALLENGE')}</span><span class="badge ${badgeCls}">${escapeHtml(challengeStatusLabel(status))}</span></header>
     <div class="ch-versus">
-      <div class="ch-side"><small>CHALLENGER</small><strong>${escapeHtml(c.guild_name)}</strong></div>
+      ${ttSide('CHALLENGER',c.guild_name,'ch-side')}
       <div class="ch-vs">VS</div>
-      <div class="ch-side ch-side-b${oppName?'':' is-open'}"><small>OPPONENT</small><strong>${opponent}</strong></div>
+      ${oppName?ttSide('OPPONENT',oppName,'ch-side ch-side-b'):'<div class="ch-side ch-side-b is-open"><small>OPPONENT</small><strong>OPEN SLOT</strong></div>'}
     </div>
     <dl class="ch-rules">
       <div class="ch-rule"><dt>MATCH TIME</dt><dd class="ch-time">${escapeHtml(formatTime(c.match_time))}</dd></div>
@@ -1264,6 +1516,7 @@ function challengeCardHtml(c){
   </article>`;
 }
 function renderChallenges(){
+  ttEnsure();
   const live=$('live-challenge-list'),mineBox=$('my-challenge-list');
   const rank={open:0,result_pending:1,completed:2};
   const all=[...state.challenges].sort((a,b)=>(rank[a.status]??3)-(rank[b.status]??3));
@@ -1539,6 +1792,7 @@ function setResultDay(index){
   renderLiveResults();
 }
 function renderLiveResults(){
+  ttEnsure();
   const target=$('approved-result-list');
   if(!target) return;
   const rows=state.weekResults||[],today=gvgDayIndex(Date.now());
@@ -1557,7 +1811,7 @@ function renderLiveResults(){
   const title=$('result-day-title');
   if(title) title.innerHTML=`<b>${DAY_NAMES[state.resultDay]||''}</b><span>${dayRows.length} MATCH${dayRows.length===1?'':'ES'}${state.resultDay===today?' &bull; TODAY':''}</span>`;
   target.innerHTML=dayRows.length
-    ? dayRows.map(r=>`<div class="result-slot"><div class="result-teams"><div class="team win"><strong>${escapeHtml(r.winner_guild)}</strong><small>WIN</small></div><div class="vs">VS</div><div class="team loss"><strong>${escapeHtml(r.loser_guild)}</strong><small>DEFEAT</small></div></div><div class="score-line">SCORE &bull; ${escapeHtml(r.score)}${r.created_at?` &bull; ${escapeHtml(formatClock(r.created_at))}`:''}</div></div>`).join('')
+    ? dayRows.map(r=>{const wk=ttFor(r.winner_guild);return `<div class="result-slot"${wk?` data-wtt="${wk.k}"`:''}><div class="result-teams">${ttTeam('win',r.winner_guild,'WIN')}<div class="vs">VS</div>${ttTeam('loss',r.loser_guild,'DEFEAT')}</div><div class="score-line">SCORE &bull; ${escapeHtml(r.score)}${r.created_at?` &bull; ${escapeHtml(formatClock(r.created_at))}`:''}</div></div>`;}).join('')
     : `<div class="empty">${state.resultDay>today?'This day has not started yet.':'No approved results for this day yet.'}</div>`;
 }
 
@@ -2223,23 +2477,21 @@ document.addEventListener('click',event=>{
 function numberMetric(p,key){return Number(p?.[key]||0);}
 function guildAvatarMarkup(p,small=false){return p?.guild_logo_url?`<div class="guild-profile-avatar" ${small?'style="width:56px;height:56px;flex-basis:56px"':''}><img src="${escapeHtml(p.guild_logo_url)}" alt="${escapeHtml(p.guild_name)} logo" loading="lazy" /></div>`:`<div class="guild-profile-avatar" ${small?'style="width:56px;height:56px;flex-basis:56px"':''}><span class="avatar-fallback">🛡️</span></div>`;}
 
-/* Guild ranking list: guilds with 5+ approved matches are RANKED by win rate (highest first), so a lucky 1-0 guild cannot sit above a proven one.
-   Guilds with fewer matches follow (still by win rate), and guilds with no matches come last. */
+/* Player list (All Players): ordered by total WINS, highest first. Ties: higher win rate, then fewer losses, then name. */
 const GVG_MIN_RANKED_MATCHES=5;
 function guildWinStats(p){const w=Number(p?.wins)||0,l=Number(p?.losses)||0,t=w+l;return {w,l,t,rate:t?w/t:-1};}
 function rankGuildProfiles(list){
   const decorated=list.map(p=>({p,s:guildWinStats(p)}));
-  const band=x=>x.s.t>=GVG_MIN_RANKED_MATCHES?0:(x.s.t>0?1:2);
-  decorated.sort((A,B)=>band(A)-band(B)||B.s.rate-A.s.rate||B.s.t-A.s.t||B.s.w-A.s.w||String(A.p.guild_name||'').localeCompare(String(B.p.guild_name||'')));
+  decorated.sort((A,B)=>B.s.w-A.s.w||B.s.rate-A.s.rate||A.s.l-B.s.l||String(A.p.guild_name||'').localeCompare(String(B.p.guild_name||'')));
   let n=0;
-  return decorated.map(x=>{x.p.rank_no=band(x)===0?++n:0;x.p.win_rate_pct=x.s.t?Math.round(x.s.rate*1000)/10:null;x.p.matches_played=x.s.t;return x.p;});
+  return decorated.map(x=>{x.p.rank_no=x.s.w>0?++n:0;x.p.win_rate_pct=x.s.t?Math.round(x.s.rate*1000)/10:null;x.p.matches_played=x.s.t;return x.p;});
 }
 function renderPublicGuildProfiles(){
   const target=$('public-guild-profile-grid'); if(!target)return;
   const q=String($('public-guild-profile-search')?.value||'').trim().toLowerCase();
   const rows=(state.guildProfiles||[]).filter(p=>!q||String(p.guild_name||'').toLowerCase().includes(q)||String(p.guild_uid||'').toLowerCase().includes(q));
   const count=$('public-profile-count');if(count)count.textContent=`${rows.length} PLAYERS`;
-  target.innerHTML=rows.length?rows.map(p=>{const info=guildBadgeInfo(p);return `<article class="guild-profile-card" data-rt="${Number(info?.rt)||0}">${guildAvatarMarkup(p,true)}<div class="guild-profile-main"><div class="guild-profile-name">${p.rank_no?`<span class="rank-no">#${p.rank_no}</span>`:''}${escapeHtml(p.guild_name)}</div><div class="guild-profile-uid">UID: ${escapeHtml(p.guild_uid||'Not added')}</div>${titleChipMarkup(info?.title)}${p.profile_incomplete?'<div class="guild-profile-meta">PROFILE SETUP PENDING · MATCH STATS NOT AVAILABLE</div>':`<div class="guild-profile-meta">${numberMetric(p,'total_played')} PLAYED · ${numberMetric(p,'wins')}W / ${numberMetric(p,'losses')}L${p.win_rate_pct!==null&&p.win_rate_pct!==undefined?` · <span class="wr-chip">${p.win_rate_pct}% WIN RATE</span>`:''}</div>${p.matches_played>0&&p.matches_played<GVG_MIN_RANKED_MATCHES?`<div class="guild-profile-meta" style="opacity:.7">Unranked · needs ${GVG_MIN_RANKED_MATCHES} matches (${p.matches_played} played)</div>`:''}<div class="guild-profile-meta">🏆 ${numberMetric(p,'weekly_trophies')} weekly · ${numberMetric(p,'monthly_trophies')} monthly</div>${topBadgeStripMarkup(info)}`}<button class="btn btn-green btn-small" style="margin-top:8px" type="button" data-action="open-public-guild-profile" data-guild="${escapeHtml(p.guild_name_normalized||normalizeGuild(p.guild_name))}">VIEW PROFILE</button></div></article>`;}).join(''):'<div class="empty">No approved player profiles match this search.</div>';
+  target.innerHTML=rows.length?rows.map(p=>{const info=guildBadgeInfo(p),kd=ttKind(info?.title);return `<article class="guild-profile-card${kd?' has-tt':''}" data-rt="${Number(info?.rt)||0}"${ttAttr(kd)}>${ttTopHtml(kd)}${guildAvatarMarkup(p,true)}<div class="guild-profile-main"><div class="guild-profile-name">${p.rank_no?`<span class="rank-no">#${p.rank_no}</span>`:''}${escapeHtml(p.guild_name)}</div><div class="guild-profile-uid">UID: ${escapeHtml(p.guild_uid||'Not added')}</div>${titleChipMarkup(info?.title)}${p.profile_incomplete?'<div class="guild-profile-meta">PROFILE SETUP PENDING · MATCH STATS NOT AVAILABLE</div>':`<div class="guild-profile-meta">${numberMetric(p,'total_played')} PLAYED · ${numberMetric(p,'wins')}W / ${numberMetric(p,'losses')}L${p.win_rate_pct!==null&&p.win_rate_pct!==undefined?` · <span class="wr-chip">${p.win_rate_pct}% WIN RATE</span>`:''}</div><div class="guild-profile-meta">🏆 ${numberMetric(p,'weekly_trophies')} weekly · ${numberMetric(p,'monthly_trophies')} monthly</div>${topBadgeStripMarkup(info)}`}<button class="btn btn-green btn-small" style="margin-top:8px" type="button" data-action="open-public-guild-profile" data-guild="${escapeHtml(p.guild_name_normalized||normalizeGuild(p.guild_name))}">VIEW PROFILE</button></div></article>`;}).join(''):'<div class="empty">No approved player profiles match this search.</div>';
 }
 function setLogoCooldownNote(profile){
   const note=$('guild-logo-cooldown-note'),file=$('guild-profile-logo');if(!note||!file)return;
@@ -3680,7 +3932,7 @@ $('password-recovery-form').addEventListener('submit',async(e)=>{
 
 /* ===== v39: side menu (3 lines), Dashboard, Settings ===== */
 const MEMBER_SECTIONS={
-  'dashboard':'DASHBOARD','challenges':'CHALLENGES','results':'RESULTS','ranking':'RANKING',
+  'dashboard':'DASHBOARD','challenges':'CHALLENGES','results':'RESULTS','guess':'GUESS NUMBER','ranking':'RANKING',
   'guild-profiles':'ALL PLAYERS','hall-of-fame':'HALL OF FAME','rules':'RULES & GUIDELINES','settings':'SETTINGS','about':'ABOUT'
 };
 const GUEST_SECTIONS=['guild-profiles','hall-of-fame','about'];
@@ -3775,6 +4027,7 @@ async function loadDashboard(){
   try{ await loadSectionCached('member:guild-profiles',loadPublicGuildProfiles,30000); }catch(error){ console.warn('Dashboard profile data:',error); }
   renderDashboardExtras();
   loadDashboardTeamAndRival();
+  loadTitleMessageCard();
   await hub;
 }
 function renderDashboardExtras(){
