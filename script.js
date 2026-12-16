@@ -1,4 +1,4 @@
-window.__GVG_SCRIPT_VERSION='50.0';
+window.__GVG_SCRIPT_VERSION='50.1';
 /*
   7TH UNIVERSE GVG — FINAL FRONTEND
   Uses two isolated Supabase Auth clients so the Admin browser session
@@ -1229,7 +1229,7 @@ function challengeWhatsAppText(c){
 }
 /* ===== v50: title frames (crowns / trophy) + title messages ===== */
 var TT_LABELS=['','BRONZE','SILVER','GOLD','PLATINUM','DIAMOND'];
-var TT_LIMITS=[0,10,20,30,40,50];
+var TT_LIMITS=[0,50,100,150,200,300];
 var TT_CROWN='<svg class="tt-cr" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><path d="M2 15 1 3l6 5 5-7 5 7 6-5-1 12z"/></svg>';
 /* Title text -> frame kind. Bronze..Diamond = t1..t5 (1..5 crowns). Any other title = champion (w = weekly, m = monthly, trophy). */
 function ttKind(text){
@@ -1277,12 +1277,12 @@ function tmNext(){
   const m=tmQueue.shift(); if(!m){tmShowing=false;return;}
   tmShowing=true; tmMarkSeen(m.id);
   const old=document.getElementById('tmsg-pop'); if(old) old.remove();
-  const tier=Math.min(5,Math.max(1,Number(m.tier)||1)), kd={k:'t'+tier,n:tier};
+  const tier=Math.min(5,Math.max(1,Number(m.tier)||1)), kd={k:'t'+tier,n:tier}, blen=String(m.body||'').length;
   const el=document.createElement('div'); el.id='tmsg-pop'; el.className='tmsg-pop'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','Message from a title holder');
   const logo=m.logo?`<img src="${escapeHtml(m.logo)}" alt="" />`:`<span class="tmsg-ini">${escapeHtml(String(m.name||'?').trim().charAt(0).toUpperCase())}</span>`;
-  el.innerHTML=`<div class="tmsg-card" data-tt="${kd.k}">${ttTopHtml(kd)}<div class="tmsg-from"><span class="tmsg-av">${logo}</span><span class="tmsg-who"><b>${escapeHtml(m.name||'PLAYER')}</b><small>${TT_LABELS[tier]} TITLE HOLDER</small></span></div><div class="tmsg-box"><p>${escapeHtml(m.body||'')}</p></div><div class="tmsg-bar"><i></i></div><button type="button" class="tmsg-x">CLOSE</button></div>`;
+  el.innerHTML=`<div class="tmsg-card" data-tt="${kd.k}">${ttTopHtml(kd)}<div class="tmsg-from"><span class="tmsg-av">${logo}</span><span class="tmsg-who"><b>${escapeHtml(m.name||'PLAYER')}</b><small>${TT_LABELS[tier]} TITLE HOLDER</small></span></div><div class="tmsg-box"><p class="${blen>200?'xl':blen>100?'l':blen>50?'m':''}">${escapeHtml(m.body||'')}</p></div><div class="tmsg-bar"><i></i></div><button type="button" class="tmsg-x">CLOSE</button></div>`;
   document.body.appendChild(el);
-  const dur=Math.min(12000,5000+String(m.body||'').length*90);
+  const dur=Math.min(24000,5000+blen*70);
   let timer=0; const close=()=>{clearTimeout(timer);el.remove();setTimeout(tmNext,350);};
   el.querySelector('.tmsg-x').addEventListener('click',close);
   el.addEventListener('click',e=>{if(e.target===el)close();});
@@ -1308,7 +1308,7 @@ function renderTitleMessageCard(d){
   if(badge) badge.textContent=tier?`${TT_LABELS[tier]} \u2022 ${limit} LETTERS`:'LOCKED';
   if(!tier){box.innerHTML=`<div class="hint">Earn a rank title (finish all 20 Bronze badges) to send one short message that every player sees. Higher titles allow longer messages.</div>${ladder}`;return;}
   if(d.sent){box.innerHTML=`<div class="tmsg-sent"><small>SENT THIS WEEK</small><p>${escapeHtml(d.last_body||'')}</p></div><div class="hint">Every player sees it once. Your next message opens on Sunday at 10:00 AM (Pakistan time).</div>${ladder}`;return;}
-  box.innerHTML=`<form id="tmsg-form" novalidate><label class="tmsg-label">YOUR MESSAGE &bull; MAX ${limit} LETTERS<textarea id="tmsg-text" rows="2" maxlength="${limit}" placeholder="Write something short..." autocomplete="off"></textarea></label><div class="tmsg-count" id="tmsg-count">0/${limit}</div><div class="split-actions"><button id="tmsg-send" class="btn btn-primary" type="submit">SEND TO EVERYONE</button></div><div id="tmsg-status" class="status"></div></form><div class="hint">Shown once to every player with your name and logo, then it closes by itself. One message per week. No links or phone numbers.</div>${ladder}`;
+  box.innerHTML=`<form id="tmsg-form" novalidate><label class="tmsg-label">YOUR MESSAGE &bull; MAX ${limit} LETTERS<textarea id="tmsg-text" rows="3" maxlength="${limit}" placeholder="Write something short..." autocomplete="off"></textarea></label><div class="tmsg-count" id="tmsg-count">0/${limit}</div><div class="split-actions"><button id="tmsg-send" class="btn btn-primary" type="submit">SEND TO EVERYONE</button></div><div id="tmsg-status" class="status"></div></form><div class="hint">Shown once to every player with your name and logo, then it closes by itself. One message per week. No links or phone numbers.</div>${ladder}`;
 }
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='tmsg-text'){const c=$('tmsg-count');if(c)c.textContent=`${[...e.target.value].length}/${e.target.maxLength}`;}});
 document.addEventListener('submit',async e=>{
@@ -1360,7 +1360,7 @@ function gnHintHtml(h){return h==='high'?'<b class="hi">&#9660; TOO HIGH</b><spa
 function gnStartHtml(){
   const r=GN.pick;
   const cards=[100,500,1000].map(n=>`<button type="button" class="gn-range${r===n?' on':''}" data-gn-range="${n}"><span class="gn-rg"><small>NUMBER FROM</small><b>1 &ndash; ${n}</b></span><span class="gn-rc"><b>${GN_RANGES[n]}</b><small>CHANCES</small></span></button>`).join('');
-  return `<div class="gn-card"><div class="gn-lead">CHOOSE YOUR RANGE</div><div class="gn-ranges">${cards}</div><button type="button" class="btn btn-primary gn-start" data-gn-start ${r?'':'disabled'}>START GAME</button><div id="gn-status" class="status"></div><div class="gn-note">One game per day. A correct guess gives you +3 points. If you leave, your game stays saved.</div></div>`;
+  return `<div class="gn-card"><div class="gn-lead">CHOOSE YOUR RANGE</div><div class="gn-ranges">${cards}</div><button type="button" class="btn btn-primary gn-start" data-gn-start ${r?'':'disabled'}>START GAME</button><div id="gn-status" class="status"></div><div class="gn-note">One game per day. A correct guess gives you +3 points in the weekly ranking. If you leave, your game stays saved.</div></div>`;
 }
 function gnPlayHtml(st){
   const max=Number(st.max_tries)||0,used=Number(st.tries)||0,range=Number(st.range_max)||0;
@@ -1372,7 +1372,7 @@ function gnPlayHtml(st){
 }
 function gnDoneHtml(st){
   const won=st.status==='won';
-  return `<div class="gn-card gn-done ${won?'win':'lose'}"><div class="gn-big">${won?'&#129395;':'&#128517;'}</div><div class="gn-verdict">${won?'CORRECT!':'BAD LUCK'}</div><div class="gn-sub">${won?`You found ${Number(st.secret)} in ${Number(st.tries)}/${Number(st.max_tries)} tries.`:`The number was ${Number(st.secret)}. Try next time!`}</div>${won?'<div class="gn-pts">+3 POINTS</div>':''}<div class="gn-hist">${gnHistHtml(st.history)}</div><div class="gn-next"><small>NEXT GAME IN</small><b id="gn-timer">${gnFmtTime(gnLeft())}</b><small>Resets every day at 10:00 AM</small></div></div>`;
+  return `<div class="gn-card gn-done ${won?'win':'lose'}"><div class="gn-big">${won?'&#129395;':'&#128517;'}</div><div class="gn-verdict">${won?'CORRECT!':'BAD LUCK'}</div><div class="gn-sub">${won?`You found ${Number(st.secret)} in ${Number(st.tries)}/${Number(st.max_tries)} tries.`:`The number was ${Number(st.secret)}. Try next time!`}</div>${won?'<div class="gn-pts">+3 POINTS</div><div class="gn-note">Added to this week\'s ranking.</div>':''}<div class="gn-hist">${gnHistHtml(st.history)}</div><div class="gn-next"><small>NEXT GAME IN</small><b id="gn-timer">${gnFmtTime(gnLeft())}</b><small>Resets every day at 10:00 AM</small></div></div>`;
 }
 function gnRender(){
   const box=$('gn-stage'); if(!box) return;
