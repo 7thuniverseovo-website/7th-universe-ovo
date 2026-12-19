@@ -1,4 +1,4 @@
-window.__GVG_SCRIPT_VERSION='50.1';
+window.__GVG_SCRIPT_VERSION='51.1';
 /*
   7TH UNIVERSE GVG — FINAL FRONTEND
   Uses two isolated Supabase Auth clients so the Admin browser session
@@ -1332,9 +1332,12 @@ document.addEventListener('submit',async e=>{
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
 
-/* ===== v50: GUESS NUMBER (one game a day, +3 points for a correct guess, Top 10 + Today) ===== */
-var GN={st:null,input:'',pick:0,busy:false,tab:'',scope:'week',fetchedAt:0,tickId:0,shakeId:0};
+/* ===== v51: GUESS NUMBER (one game a day, +1 ranking point, slot cards, Top 10 + Today) ===== */
+var GN={st:null,input:'',pick:0,busy:false,tab:'',scope:'week',fetchedAt:0,tickId:0,shakeId:0,spinId:0};
 var GN_RANGES={100:5,500:8,1000:10};
+var GN_REWARD=1;   /* the real value comes from the database (gn_reward) with every game state */
+function gnPts(){return `${GN_REWARD} ranking point${GN_REWARD===1?'':'s'}`;}
+var GN_LEVEL={100:['EASY','easy'],500:['MEDIUM','med'],1000:['HARD','hard']};
 var gnCtx=null;
 function gnSoundOn(){try{return localStorage.getItem('gvg-sound-v1')!=='off';}catch{return true;}}
 function gnAudio(){
@@ -1347,32 +1350,52 @@ function gnSound(kind){
   const tone=(f,s,d,type,v,to)=>{try{const o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t+s);if(to)o.frequency.exponentialRampToValueAtTime(to,t+s+d);g.gain.setValueAtTime(0.0001,t+s);g.gain.exponentialRampToValueAtTime(v||.1,t+s+.02);g.gain.exponentialRampToValueAtTime(0.0001,t+s+d);o.connect(g);g.connect(c.destination);o.start(t+s);o.stop(t+s+d+.05);}catch{}};
   if(kind==='key') tone(660,0,.05,'square',.04);
   else if(kind==='start'){tone(440,0,.08,'square',.06);tone(660,.09,.12,'square',.06);}
+  else if(kind==='spin') tone(300+Math.random()*500,0,.04,'square',.025);
   else if(kind==='wrong'){tone(190,0,.22,'sawtooth',.15,110);tone(150,.2,.3,'sawtooth',.15,80);}
   else if(kind==='win'){[523,659,784,1047].forEach((f,i)=>tone(f,i*.11,.22,'triangle',.13));tone(1319,.46,.5,'triangle',.13);}
   else if(kind==='lose'){[392,330,262,196].forEach((f,i)=>tone(f,i*.16,.3,'sawtooth',.11));}
 }
 function gnBuzz(p){try{if(navigator.vibrate)navigator.vibrate(p);}catch{}}
+function gnReduced(){try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch{return false;}}
 function gnFmtTime(sec){sec=Math.max(0,Math.ceil(sec));const p=n=>String(n).padStart(2,'0');return `${p(Math.floor(sec/3600))}:${p(Math.floor(sec%3600/60))}:${p(sec%60)}`;}
 function gnLeft(){const st=GN.st;if(!st)return 0;return Math.max(0,(Number(st.seconds_left)||0)-(Date.now()-GN.fetchedAt)/1000);}
 function gnErr(error){const m=String(error&&error.message||error||'');if(/could not find the function|does not exist|schema cache|not found|404/i.test(m))return 'Guess Number is not available yet.';return humanizeError(error);}
-function gnHistHtml(list){return (list||[]).map(h=>`<span class="gn-h ${h.h==='high'?'hi':h.h==='hit'?'hit':'lo'}">${Number(h.n)} ${h.h==='high'?'&#9660;':h.h==='hit'?'&#10004;':'&#9650;'}</span>`).join('');}
-function gnHintHtml(h){return h==='high'?'<b class="hi">&#9660; TOO HIGH</b><span>You guessed a bigger number</span>':'<b class="lo">&#9650; TOO LOW</b><span>You guessed a smaller number</span>';}
+/* what the player already knows: the secret is between lo and hi */
+function gnBounds(hist,max){let lo=1,hi=max;(hist||[]).forEach(h=>{const n=Number(h.n);if(h.h==='low')lo=Math.max(lo,n+1);else if(h.h==='high')hi=Math.min(hi,n-1);});return {lo,hi};}
+/* the big digit cards. mode: q = mystery, typed, hi / lo = last guess was too big / too small, win, reveal */
+function gnSlots(value,len,mode){
+  const s=String(value==null?'':value),pad=s.padStart(len,' ');
+  return `<div class="gn-slots" id="gn-slots">${pad.split('').map(ch=>{
+    if(mode==='q') return '<span class="gn-slot q">?</span>';
+    return ch===' '?'<span class="gn-slot empty"></span>':`<span class="gn-slot ${mode}">${ch}</span>`;
+  }).join('')}</div>`;
+}
+function gnHistHtml(list){return (list||[]).map((h,i)=>`<span class="gn-h ${h.h==='high'?'hi':h.h==='hit'?'hit':'lo'}">#${i+1} &middot; ${Number(h.n)} &middot; ${h.h==='high'?'&#9660; BIG':h.h==='hit'?'&#10004; RIGHT':'&#9650; SMALL'}</span>`).join('');}
+function gnHintHtml(h,n){return h==='high'?`<b class="hi">&#9660; TOO BIG!</b><span>${Number(n)} is too high. Try a smaller number.</span>`:`<b class="lo">&#9650; TOO SMALL!</b><span>${Number(n)} is too low. Try a bigger number.</span>`;}
+function gnBarHtml(max,used){return `<div class="gn-bar" aria-hidden="true">${Array.from({length:max},(_,i)=>`<i class="${i<used?'used':'on'}"></i>`).join('')}</div>`;}
+function gnStatsHtml(stats){
+  if(!stats||!Number(stats.plays)) return '';
+  const plays=Number(stats.plays)||0,wins=Number(stats.wins)||0,streak=Number(stats.streak)||0;
+  return `<div class="gn-stats">${streak>0?`<span class="hot"><b>&#128293; ${streak}</b><small>DAY STREAK</small></span>`:''}<span><b>${wins}</b><small>CORRECT</small></span><span><b>${plays?Math.round(wins*100/plays):0}%</b><small>WIN RATE</small></span></div>`;
+}
 function gnStartHtml(){
   const r=GN.pick;
-  const cards=[100,500,1000].map(n=>`<button type="button" class="gn-range${r===n?' on':''}" data-gn-range="${n}"><span class="gn-rg"><small>NUMBER FROM</small><b>1 &ndash; ${n}</b></span><span class="gn-rc"><b>${GN_RANGES[n]}</b><small>CHANCES</small></span></button>`).join('');
-  return `<div class="gn-card"><div class="gn-lead">CHOOSE YOUR RANGE</div><div class="gn-ranges">${cards}</div><button type="button" class="btn btn-primary gn-start" data-gn-start ${r?'':'disabled'}>START GAME</button><div id="gn-status" class="status"></div><div class="gn-note">One game per day. A correct guess gives you +3 points in the weekly ranking. If you leave, your game stays saved.</div></div>`;
+  const cards=[100,500,1000].map(n=>`<button type="button" class="gn-range${r===n?' on':''}" data-gn-range="${n}"><span class="gn-rg">1 &ndash; ${n}</span><span class="gn-rc">${GN_RANGES[n]} CHANCES</span><span class="gn-lv ${GN_LEVEL[n][1]}">${GN_LEVEL[n][0]}</span></button>`).join('');
+  return `<div class="gn-card"><div class="gn-lead">CHOOSE YOUR RANGE</div><div class="gn-ranges">${cards}</div><button type="button" class="gn-startbtn" data-gn-start ${r?'':'disabled'}>START GAME</button><div id="gn-status" class="status"></div>${gnStatsHtml(GN.st&&GN.st.stats)}<div class="gn-note">One game per player every day. A new day starts at 10:00 AM.<br>Correct guess = <b>+${gnPts()}</b>. Wrong = nothing. Bad luck, try next time!</div></div>`;
 }
 function gnPlayHtml(st){
-  const max=Number(st.max_tries)||0,used=Number(st.tries)||0,range=Number(st.range_max)||0;
-  const pips=Array.from({length:max},(_,i)=>`<i class="${i<used?'used':'on'}"></i>`).join('');
-  const hist=st.history||[],last=hist[hist.length-1];
-  const hint=last?gnHintHtml(last.h):'<span class="gn-idle">Type a number and press GO</span>';
+  const max=Number(st.max_tries)||0,used=Number(st.tries)||0,range=Number(st.range_max)||0,len=String(range).length;
+  const hist=st.history||[],last=hist[hist.length-1],b=gnBounds(hist,range);
+  let slots,hint;
+  if(GN.input){slots=gnSlots(GN.input,len,'typed');hint='<span class="gn-idle">Press GO to guess.</span>';}
+  else if(last){slots=gnSlots(last.n,len,last.h==='high'?'hi':'lo');hint=gnHintHtml(last.h,last.n);}
+  else{slots=gnSlots('',len,'q');hint='<span class="gn-idle">Type a number and press GO.</span>';}
   const keys=['1','2','3','4','5','6','7','8','9','del','0','go'].map(k=>k==='del'?'<button type="button" class="gn-key gn-del" data-gn-key="del" aria-label="Delete">&#9003;</button>':k==='go'?'<button type="button" class="gn-key gn-go" data-gn-go>GO</button>':`<button type="button" class="gn-key" data-gn-key="${k}">${k}</button>`).join('');
-  return `<div class="gn-card"><div class="gn-meta"><span class="gn-chip">1 &ndash; ${range}</span><span class="gn-chances"><small>CHANCES LEFT ${max-used}</small><span class="gn-pips">${pips}</span></span></div><div class="gn-led" id="gn-led"><span id="gn-led-num">${GN.input||'&ndash;&ndash;&ndash;'}</span></div><div class="gn-hint" id="gn-hint">${hint}</div><div class="gn-hist">${gnHistHtml(hist)}</div><div class="gn-pad">${keys}</div><div id="gn-status" class="status"></div></div>`;
+  return `<div class="gn-card"><div class="gn-meta"><span class="gn-chip">SECRET NUMBER &middot; 1 &ndash; ${range}</span></div>${slots}<div class="gn-hint" id="gn-hint">${hint}</div>${hist.length?`<div class="gn-between">IT IS BETWEEN <b>${b.lo}</b> AND <b>${b.hi}</b></div>`:''}${gnBarHtml(max,used)}<div class="gn-left">${max-used} OF ${max} CHANCES LEFT</div><div class="gn-hist">${gnHistHtml(hist)}</div><div class="gn-pad">${keys}</div><div id="gn-status" class="status"></div></div>`;
 }
 function gnDoneHtml(st){
-  const won=st.status==='won';
-  return `<div class="gn-card gn-done ${won?'win':'lose'}"><div class="gn-big">${won?'&#129395;':'&#128517;'}</div><div class="gn-verdict">${won?'CORRECT!':'BAD LUCK'}</div><div class="gn-sub">${won?`You found ${Number(st.secret)} in ${Number(st.tries)}/${Number(st.max_tries)} tries.`:`The number was ${Number(st.secret)}. Try next time!`}</div>${won?'<div class="gn-pts">+3 POINTS</div><div class="gn-note">Added to this week\'s ranking.</div>':''}<div class="gn-hist">${gnHistHtml(st.history)}</div><div class="gn-next"><small>NEXT GAME IN</small><b id="gn-timer">${gnFmtTime(gnLeft())}</b><small>Resets every day at 10:00 AM</small></div></div>`;
+  const won=st.status==='won',len=String(Number(st.range_max)||100).length;
+  return `<div class="gn-card gn-done ${won?'win':'lose'}"><div class="gn-banner">${won?'&#129395; YOU GOT IT!':'&#128517; BAD LUCK'}</div>${gnSlots(st.secret,len,won?'win':'reveal')}<div class="gn-sub">${won?`Found in <b>${Number(st.tries)}/${Number(st.max_tries)}</b> tries`:`The number was <b>${Number(st.secret)}</b>. Try next time!`}</div>${won?`<div class="gn-pts">+${GN_REWARD} POINT${GN_REWARD===1?'':'S'} ADDED TO YOUR RANKING &#128293;</div>`:''}${gnStatsHtml(st.stats)}<div class="gn-next"><small>NEXT GAME IN</small><b id="gn-timer">${gnFmtTime(gnLeft())}</b><small>A new day starts every morning at 10:00 AM</small></div><div class="gn-hist">${gnHistHtml(st.history)}</div></div>`;
 }
 function gnRender(){
   const box=$('gn-stage'); if(!box) return;
@@ -1383,39 +1406,58 @@ function gnRender(){
   else box.innerHTML=gnDoneHtml(st);
   gnTickStart();
 }
-function gnSet(d){GN.st=(Array.isArray(d)?d[0]:d)||null;GN.fetchedAt=Date.now();GN.input='';gnRender();}
+function gnSet(d){GN.st=(Array.isArray(d)?d[0]:d)||null;GN.fetchedAt=Date.now();GN.input='';if(GN.st&&Number(GN.st.reward)>0)GN_REWARD=Number(GN.st.reward);const rt=$('gn-reward-txt');if(rt)rt.textContent=`+${gnPts()}`;gnRender();gnDotSync();}
 function gnFail(error){const m=gnErr(error);if($('gn-status'))showStatus('gn-status','error',m);else{const box=$('gn-stage');if(box)box.innerHTML=`<div class="empty">${escapeHtml(m)}</div>`;}}
-function gnShake(id){const el=$(id);if(!el)return;try{el.animate([{transform:'translateX(0)'},{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:380});}catch{}}
+function gnAnim(el,frames,opt){try{if(el&&!gnReduced())el.animate(frames,opt);}catch{}}
+function gnShake(id){gnAnim($(id),[{transform:'translateX(0)'},{transform:'translateX(-9px)'},{transform:'translateX(9px)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:400});}
+function gnPop(){document.querySelectorAll('#gn-slots .gn-slot').forEach((s,i)=>gnAnim(s,[{transform:'scale(1)'},{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:420,delay:i*90,easing:'ease-out'}));}
+/* slot-machine spin while the answer is on its way */
+function gnSpinStart(){
+  gnSpinStop(); const slots=document.querySelectorAll('#gn-slots .gn-slot'); if(!slots.length||gnReduced()) return;
+  GN.spinId=setInterval(()=>{slots.forEach(s=>{s.className='gn-slot spin';s.textContent=Math.floor(Math.random()*10);});gnSound('spin');},70);
+}
+function gnSpinStop(){if(GN.spinId){clearInterval(GN.spinId);GN.spinId=0;}}
+function gnConfetti(){
+  if(gnReduced()) return;
+  const wrap=document.createElement('div'); wrap.className='gn-confetti'; wrap.setAttribute('aria-hidden','true');
+  const em=['\u{1F973}','\u{1F389}','\u2728','\u{1F525}','\u{1F3C6}','\u2B50'],h=window.innerHeight||700;
+  for(let i=0;i<26;i++){const s=document.createElement('span');s.textContent=em[i%em.length];s.style.left=Math.random()*94+'%';s.style.fontSize=(16+Math.random()*16)+'px';wrap.appendChild(s);
+    try{s.animate([{transform:'translateY(-30px) rotate(0deg)',opacity:1},{transform:`translateY(${h+40}px) rotate(${(Math.random()*720-360)|0}deg)`,opacity:.9}],{duration:1900+Math.random()*1600,delay:Math.random()*500,easing:'ease-in',fill:'forwards'});}catch{}}
+  document.body.appendChild(wrap); setTimeout(()=>wrap.remove(),4200);
+}
 async function gnLoad(){
   try{const {data,error}=await db.rpc('guess_get_state');if(error)throw error;gnSet(data);}
   catch(error){const box=$('gn-stage');if(box)box.innerHTML=`<div class="empty">${escapeHtml(gnErr(error))}</div>`;}
 }
 async function gnStart(){
   if(!GN.pick||GN.busy) return; GN.busy=true;
-  try{const {data,error}=await db.rpc('guess_start',{p_range:GN.pick});if(error)throw error;gnSet(data);gnSound('start');}
+  try{const {data,error}=await db.rpc('guess_start',{p_range:GN.pick});if(error)throw error;gnSet(data);gnSound('start');gnAnim($('gn-slots'),[{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:300});}
   catch(error){gnFail(error);}finally{GN.busy=false;}
 }
 function gnKey(k){
   const st=GN.st; if(!st||st.status!=='playing'||GN.busy) return;
-  const maxLen=String(st.range_max).length;
-  if(k==='del') GN.input=GN.input.slice(0,-1); else if(GN.input.length<maxLen) GN.input=(GN.input==='0'?'':GN.input)+k;
-  gnSound('key');
-  const el=$('gn-led-num'); if(el) el.innerHTML=GN.input||'&ndash;&ndash;&ndash;';
+  const len=String(st.range_max).length;
+  if(k==='del') GN.input=GN.input.slice(0,-1); else if(GN.input.length<len) GN.input=(GN.input==='0'?'':GN.input)+k;
+  gnSound('key'); gnRender();
 }
 async function gnSubmit(){
   const st=GN.st; if(!st||st.status!=='playing'||GN.busy) return;
-  const n=parseInt(GN.input,10);
-  if(!Number.isFinite(n)||n<1||n>st.range_max){showStatus('gn-status','error',`Enter a number from 1 to ${st.range_max}.`);gnSound('wrong');gnBuzz([40,30,40]);gnShake('gn-led');return;}
-  GN.busy=true;
+  const n=parseInt(GN.input,10),b=gnBounds(st.history,st.range_max);
+  const bad=m=>{showStatus('gn-status','error',m);gnSound('wrong');gnBuzz([40,30,40]);gnShake('gn-slots');};
+  if(!Number.isFinite(n)||n<1||n>st.range_max) return bad(`Enter a number from 1 to ${st.range_max}.`);
+  if((st.history||[]).some(h=>Number(h.n)===n)) return bad('You already tried that number.');
+  if(n<b.lo||n>b.hi) return bad(`You already know it is between ${b.lo} and ${b.hi}. No chance used.`);
+  GN.busy=true; gnSpinStart();
   try{
-    const {data,error}=await db.rpc('guess_try',{p_number:n});
+    const [{data,error}]=await Promise.all([db.rpc('guess_try',{p_number:n}),new Promise(r=>setTimeout(r,450))]);
+    gnSpinStop();
     if(error) throw error;
     const d=(Array.isArray(data)?data[0]:data)||{};
     gnSet(d);
-    if(d.status==='won'){gnSound('win');gnBuzz([80,40,80,40,160]);}
-    else if(d.status==='lost'){gnSound('lose');gnBuzz([200]);}
-    else{gnSound('wrong');gnBuzz([60,40,60]);gnShake('gn-led');}
-  }catch(error){gnFail(error);gnSound('wrong');gnShake('gn-led');}
+    if(d.status==='won'){gnSound('win');gnBuzz([80,40,80,40,160]);gnPop();gnConfetti();}
+    else if(d.status==='lost'){gnSound('lose');gnBuzz([200]);gnPop();}
+    else{gnSound('wrong');gnBuzz([60,40,60]);gnShake('gn-slots');}
+  }catch(error){gnSpinStop();gnRender();gnFail(error);gnSound('wrong');gnShake('gn-slots');}
   finally{GN.busy=false;}
 }
 function gnTickStart(){
@@ -1455,14 +1497,27 @@ async function gnTab(tab,refresh){
 /* The two buttons on the top right shake up and down for a moment every few seconds (short bursts, not a running animation). */
 function gnShakeStart(){
   clearInterval(GN.shakeId); GN.shakeId=0;
-  try{if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;}catch{}
+  if(gnReduced()) return;
   const go=()=>{
     if(document.hidden||state.memberSection!=='guess') return;
-    document.querySelectorAll('.gn-tab').forEach((b,i)=>{try{b.animate([{transform:'translateY(0)'},{transform:'translateY(-4px)'},{transform:'translateY(3px)'},{transform:'translateY(-3px)'},{transform:'translateY(2px)'},{transform:'translateY(0)'}],{duration:520,delay:i*140,easing:'ease-in-out'});}catch{}});
+    document.querySelectorAll('.gn-tab').forEach((b,i)=>gnAnim(b,[{transform:'translateY(0)'},{transform:'translateY(-4px)'},{transform:'translateY(3px)'},{transform:'translateY(-3px)'},{transform:'translateY(2px)'},{transform:'translateY(0)'}],{duration:520,delay:i*140,easing:'ease-in-out'}));
   };
   setTimeout(go,600); GN.shakeId=setInterval(go,3200);
 }
+/* green dot on the menu while today's game has not been played (and the section has not been opened today) */
+function gnDay(){return new Date(Date.now()-5*3600*1000).toISOString().slice(0,10);}
+function gnDotSync(){
+  const st=GN.st,seenToday=(()=>{try{return localStorage.getItem('ovo-gn-seen')===gnDay();}catch{return false;}})();
+  window.gnDot=Boolean(st&&st.status==='none'&&!seenToday&&state.view==='member'&&!state.guest);
+  try{window.gvgNotifyPaint&&window.gvgNotifyPaint();}catch{}
+}
+async function gnCheckDot(){
+  if(state.view!=='member'||state.guest||!state.user||!state.guild||document.hidden){if(window.gnDot){window.gnDot=false;try{window.gvgNotifyPaint&&window.gvgNotifyPaint();}catch{}}return;}
+  try{const {data,error}=await db.rpc('guess_get_state');if(error)return;GN.st=(Array.isArray(data)?data[0]:data)||null;GN.fetchedAt=Date.now();gnDotSync();}catch{}
+}
 function guessOpen(){
+  try{localStorage.setItem('ovo-gn-seen',gnDay());}catch{}
+  window.gnDot=false;try{window.gvgNotifyPaint&&window.gvgNotifyPaint();}catch{}
   GN.tab=''; const p=$('gn-panel'); if(p) p.hidden=true; gnTabsPaint();
   gnShakeStart(); gnLoad();
 }
@@ -1477,6 +1532,15 @@ document.addEventListener('click',e=>{
   else if(d.gnTab){gnTab(d.gnTab);}
   else if(d.gnScope){GN.scope=d.gnScope;gnTab('top',true);}
 });
+document.addEventListener('keydown',e=>{
+  if(state.memberSection!=='guess'||!GN.st||GN.st.status!=='playing'||e.ctrlKey||e.metaKey||e.altKey) return;
+  const tag=(e.target&&e.target.tagName)||''; if(/INPUT|TEXTAREA|SELECT/.test(tag)) return;
+  if(/^[0-9]$/.test(e.key)){e.preventDefault();gnKey(e.key);}
+  else if(e.key==='Backspace'){e.preventDefault();gnKey('del');}
+  else if(e.key==='Enter'){e.preventDefault();gnSubmit();}
+});
+setTimeout(gnCheckDot,6000); setInterval(gnCheckDot,10*60*1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(gnCheckDot,1500);});
 
 function challengeCardHtml(c){
   const status=String(c.status||'open'),open=status==='open',mine=isMyGuildName(c.guild_name);
@@ -3725,12 +3789,13 @@ $('password-recovery-form').addEventListener('submit',async(e)=>{
   function paint(){
     const staff=typeof staffMode==='function'?staffMode():'';
     const sp=window.gvgStaffPend||{guilds:0,names:0,results:0};
-    const any=staff?(sp.guilds+sp.names+sp.results>0):(dots.c||dots.r||dots.w||dots.m);
+    const any=staff?(sp.guilds+sp.names+sp.results>0):(dots.c||dots.r||dots.w||dots.m||window.gnDot);
     const mb=$('nav-menu');
     if(mb){mb.classList.toggle('has-dot',Boolean(any));mb.setAttribute('aria-label',any?'Open menu - new updates':'Open menu');}
     const set=(sel,on)=>document.querySelectorAll(sel).forEach(el=>el.classList.toggle('has-dot',Boolean(on)));
     set('#member-nav [data-member-section="challenges"]',dots.c);
     set('#member-nav [data-member-section="results"]',dots.r);
+    set('#member-nav [data-member-section="guess"]',window.gnDot);
     set('#member-nav [data-member-section="hall-of-fame"]',dots.w||dots.m);
     set('.hof-type-tab[data-hof-type="weekly"]',dots.w);
     set('.hof-type-tab[data-hof-type="monthly"]',dots.m);
