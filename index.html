@@ -18,54 +18,74 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="7TH UNIVERSE • One Vs One" />
   <meta name="twitter:image" content="https://7th-universe-ovo.7th-universe-ovo.workers.dev/og-image.jpg" />
-  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <style id="gvg-splash-css">
     html,body{background:#020a05}
-    #gvg-splash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center;overflow:hidden;color:#fff;background:radial-gradient(ellipse at 50% 38%,#12b543 0%,#0b7d2f 26%,#064a1c 52%,#02170a 78%,#010805 100%),#010805}
-    #gvg-splash .sp-rays{position:absolute;left:50%;top:38%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;pointer-events:none;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.06) 0 5deg,transparent 5deg 15deg);-webkit-mask-image:radial-gradient(circle,#000 0,transparent 58%);mask-image:radial-gradient(circle,#000 0,transparent 58%)}
-    #gvg-splash .sp-logo{position:relative;width:min(36vw,150px);aspect-ratio:1/1;border-radius:50%;overflow:hidden;background:#000;box-shadow:0 0 0 3px rgba(255,255,255,.16),0 0 0 7px rgba(25,227,40,.5),0 0 34px rgba(77,255,91,.65),0 14px 38px rgba(0,0,0,.6)}
-    #gvg-splash .sp-logo img{display:block;width:100%;height:100%;object-fit:cover}
-    #gvg-splash .sp-name{position:relative;margin-top:6px;font:800 24px/1 'Barlow Condensed','Arial Narrow',Impact,sans-serif;letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;text-shadow:0 2px 14px rgba(0,0,0,.55)}
-    #gvg-splash .sp-sub{position:relative;font:700 10px/1.3 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;letter-spacing:.28em;text-indent:.28em;color:#d4ffdc;opacity:.85}
-    #gvg-splash .sp-bar{position:relative;width:min(46vw,170px);height:3px;margin-top:10px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
-    #gvg-splash .sp-bar i{display:block;width:38%;height:100%;border-radius:3px;background:linear-gradient(90deg,#4dff5b,#fff)}
+    #gvg-splash{--bw:min(72vw,280px);position:fixed;inset:0;z-index:2147483000;overflow:hidden;color:#fff;text-align:center;background:radial-gradient(ellipse at 50% 58%,#0a5a24 0%,#053a17 36%,#02140a 68%,#010805 100%),#010805}
+    #gvg-splash .sp-stage{position:absolute;left:0;right:0;bottom:0;height:81%;background:url(arena-splash.webp) center bottom/cover no-repeat;animation:sp-in 1s .1s ease-out both}
+    #gvg-splash::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,#010805 0%,#010805 19%,rgba(1,8,5,.55) 30%,rgba(1,8,5,0) 44%,rgba(1,8,5,0) 70%,rgba(1,8,5,.94) 100%)}
+    #gvg-splash .sp-top{position:absolute;z-index:2;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 5vh);display:flex;flex-direction:column;align-items:center;gap:9px}
+    #gvg-splash .sp-logo{position:relative;width:min(29vw,112px);aspect-ratio:1/1;display:grid;place-items:center;animation:sp-pop .75s cubic-bezier(.2,1.25,.3,1) both}
+    #gvg-splash .sp-halo{position:absolute;inset:-24px;border-radius:50%;background:radial-gradient(circle,rgba(77,255,91,.5),rgba(77,255,91,0) 66%);animation:sp-pulse 1.8s ease-in-out infinite}
+    #gvg-splash .sp-ring{position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(#19e328,#fff1c2,#19e328,#0a5a14,#e9c46a,#19e328);animation:sp-spin 3s linear infinite}
+    #gvg-splash .sp-logo img{position:relative;display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;background:#000;box-shadow:0 0 0 3px #03100a,0 10px 26px rgba(0,0,0,.75)}
+    #gvg-splash .sp-name{margin-top:8px;font:900 30px/1 'Barlow Condensed','Arial Narrow',Impact,sans-serif;letter-spacing:.26em;text-indent:.26em;text-transform:uppercase;color:transparent;background:linear-gradient(180deg,#fff 0%,#f6f0c8 38%,#e9c46a 70%,#b8860b 100%);-webkit-background-clip:text;background-clip:text;animation:sp-rise .7s .25s cubic-bezier(.2,.9,.3,1) both}
+    #gvg-splash .sp-sub{font:800 10px/1.3 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;letter-spacing:.3em;text-indent:.3em;color:#9dffa6;animation:sp-rise .7s .4s cubic-bezier(.2,.9,.3,1) both}
+    #gvg-splash .sp-bottom{position:absolute;z-index:2;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 7vh);display:flex;flex-direction:column;align-items:center;gap:13px;animation:sp-rise .7s .55s cubic-bezier(.2,.9,.3,1) both}
+    #gvg-splash .sp-gun{position:relative;width:var(--bw)}
+    #gvg-splash .sp-bar{position:relative;height:26px;border-radius:8px;border:1px solid #4dff5b;overflow:hidden;background:linear-gradient(180deg,#04140a,#010805);box-shadow:inset 0 2px 7px #000,0 0 0 2px #03100a,0 0 20px rgba(77,255,91,.45),0 5px 0 #02140a}
+    #gvg-splash .sp-bar::before{content:"";position:absolute;left:0;right:0;top:0;height:46%;background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0));pointer-events:none;z-index:3}
+    #gvg-splash .sp-fill{position:absolute;left:4px;right:4px;top:5px;bottom:5px;border-radius:2px;background:repeating-linear-gradient(90deg,#4dff5b 0 11px,transparent 11px 15px);clip-path:inset(0 100% 0 0);animation:sp-ammo 1.8s steps(16,end) infinite}
+    #gvg-splash .sp-bullet{position:absolute;z-index:2;left:0;top:8px;width:30px;height:9px;margin-left:-36px;border-radius:2px 9px 9px 2px;background:linear-gradient(180deg,#fff7cc,#e9c46a 45%,#7a5410);box-shadow:0 0 9px #ffd65a;animation:sp-shot .9s cubic-bezier(.45,0,.85,.6) infinite}
+    #gvg-splash .sp-bullet::before{content:"";position:absolute;right:100%;top:50%;width:84px;height:4px;margin-top:-2px;border-radius:3px;background:linear-gradient(90deg,rgba(77,255,91,0),rgba(150,255,160,.95))}
+    #gvg-splash .sp-flash{position:absolute;z-index:4;left:-16px;top:50%;width:34px;height:34px;margin-top:-17px;border-radius:50%;background:radial-gradient(circle,#fff 0%,#fff3a0 28%,rgba(255,180,40,.55) 52%,rgba(255,140,0,0) 72%);opacity:0;animation:sp-flash .9s ease-out infinite}
+    #gvg-splash .sp-load{font:900 14px/1 'Barlow Condensed',system-ui,sans-serif;letter-spacing:.5em;text-indent:.5em;color:#fff;text-shadow:0 0 12px rgba(77,255,91,.9),0 2px 4px #000;animation:sp-blink 1s ease-in-out infinite}
+    @keyframes sp-in{from{opacity:0}to{opacity:1}}
+    @keyframes sp-pop{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
+    @keyframes sp-rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+    @keyframes sp-spin{to{transform:rotate(360deg)}}
+    @keyframes sp-pulse{0%,100%{opacity:.45;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}
+    @keyframes sp-ammo{to{clip-path:inset(0 0 0 0)}}
+    @keyframes sp-shot{from{transform:translateX(0)}to{transform:translateX(calc(var(--bw) + 80px))}}
+    @keyframes sp-flash{0%{opacity:1;transform:scale(.3)}16%{opacity:1;transform:scale(1.25)}42%,100%{opacity:0;transform:scale(.7)}}
+    @keyframes sp-blink{50%{opacity:.35}}
+    @media (prefers-reduced-motion:reduce){#gvg-splash *{animation:none!important}#gvg-splash .sp-stage{opacity:1}}
   </style>
   <title>7TH UNIVERSE • ONE VS ONE</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=52.0" />
+  <link rel="stylesheet" href="./style.css?v=53.1" />
+  <link rel="preload" as="image" type="image/webp" href="arena-splash.webp" />
 </head>
 <body>
   <div id="gvg-splash" role="presentation" aria-hidden="true">
-    <div class="sp-rays"></div>
-    <div class="sp-logo"><img src="7th-universe-1v1-logo.jpg" alt="" width="150" height="150" decoding="async" fetchpriority="high" /></div>
-    <div class="sp-name">7TH UNIVERSE</div>
-    <div class="sp-sub">ONE VS ONE &bull; FAIR PLAY ARENA</div>
-    <div class="sp-bar"><i></i></div>
+    <div class="sp-stage"></div>
+    <div class="sp-top">
+      <div class="sp-logo"><i class="sp-halo"></i><i class="sp-ring"></i><img src="7th-universe-1v1-logo.jpg" alt="" width="150" height="150" decoding="async" fetchpriority="high" /></div>
+      <div class="sp-name">7TH UNIVERSE</div>
+      <div class="sp-sub">ONE VS ONE &bull; FAIR PLAY ARENA</div>
+    </div>
+    <div class="sp-bottom">
+      <div class="sp-gun"><div class="sp-bar"><i class="sp-fill"></i><i class="sp-bullet"></i></div><i class="sp-flash"></i></div>
+      <div class="sp-load">LOADING</div>
+    </div>
   </div>
   <script>
   (function(){
     var s=document.getElementById('gvg-splash'); if(!s) return;
-    var t0=Date.now(), gone=false, anims=[], reduce=false;
-    try{
-      reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if(!reduce&&s.animate){
-        var logo=s.querySelector('.sp-logo'), bar=s.querySelector('.sp-bar i');
-        anims.push(logo.animate([{transform:'scale(.9)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:520,easing:'cubic-bezier(.2,.9,.3,1)',fill:'both'}));
-        anims.push(logo.animate([{boxShadow:'0 0 0 3px rgba(255,255,255,.16),0 0 0 7px rgba(25,227,40,.5),0 0 28px rgba(77,255,91,.5),0 14px 38px rgba(0,0,0,.6)'},{boxShadow:'0 0 0 3px rgba(255,255,255,.22),0 0 0 10px rgba(25,227,40,.62),0 0 56px rgba(77,255,91,.95),0 14px 38px rgba(0,0,0,.6)'}],{duration:900,delay:520,direction:'alternate',iterations:Infinity,easing:'ease-in-out'}));
-        anims.push(bar.animate([{transform:'translateX(-110%)'},{transform:'translateX(270%)'}],{duration:1100,iterations:Infinity,easing:'ease-in-out'}));
-      }
-    }catch(e){}
+    var t0=Date.now(), gone=false, reduce=false;
+    try{reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){}
     function hide(){
       if(gone) return; gone=true;
-      var done=function(){anims.forEach(function(a){try{a.cancel();}catch(e){}});if(s.parentNode)s.parentNode.removeChild(s);};
-      if(!reduce&&s.animate){var f=s.animate([{opacity:1},{opacity:0}],{duration:380,easing:'ease-in',fill:'forwards'});f.onfinish=done;f.oncancel=done;setTimeout(done,700);}
+      var done=function(){if(s.parentNode)s.parentNode.removeChild(s);};
+      if(!reduce&&s.animate){var f=s.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.05)'}],{duration:420,easing:'ease-in',fill:'forwards'});f.onfinish=done;f.oncancel=done;setTimeout(done,750);}
       else done();
     }
-    window.gvgSplashHide=function(){setTimeout(hide,Math.max(0,850-(Date.now()-t0)));}; /* shown at least 0.85 s so it never just flashes */
+    window.gvgSplashHide=function(){setTimeout(hide,Math.max(0,1300-(Date.now()-t0)));}; /* shown at least 1.3 s so the bullet is seen */
     setTimeout(hide,6000); /* safety: never keep the screen covered */
   })();
   </script>
@@ -382,22 +402,26 @@
               <div class="field-grid">
                 <label class="full">YOUR PLAYER NAME<input id="report-my-name" type="text" readonly tabindex="-1" /></label>
                 <label class="full">YOUR WHATSAPP NUMBER<input id="report-whatsapp" type="tel" inputmode="tel" maxlength="20" placeholder="03XX XXXXXXX" autocomplete="tel" required /></label>
-                <label class="full">PLAYER YOU ARE REPORTING<div class="autocomplete-wrap"><input id="report-player" type="text" maxlength="80" placeholder="Type 2 letters of the player name" autocomplete="off" required /><div id="report-player-suggestions" class="autocomplete-list"></div></div></label>
-                <label class="full">WHAT HAPPENED<textarea id="report-message" maxlength="500" rows="5" placeholder="Explain the complaint (maximum 500 characters)" required></textarea><span id="report-count" class="report-count">0 / 500</span></label>
-                <label class="full">PROOF SCREENSHOT<input id="report-proof" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+                <div class="full rp-field"><span class="rp-label">PLAYER YOU ARE REPORTING</span><div class="autocomplete-wrap"><input id="report-player" type="text" maxlength="80" placeholder="Type 2 letters of the player name" autocomplete="off" aria-label="Player you are reporting" required /><div id="report-player-suggestions" class="autocomplete-list"></div></div></div>
+                <label class="full">WHAT HAPPENED<textarea id="report-message" maxlength="500" rows="5" placeholder="Write your complaint (maximum 500 characters)" required></textarea><span id="report-count" class="report-count">0 / 500</span></label>
               </div>
-              <div class="hint">One clear screenshot is required. It is deleted from the database as soon as Admin or Moderator completes your report. You can send up to 3 reports in 24 hours.</div>
+              <div class="hint">Text only. You can send up to 3 reports in 24 hours. All reports are cleared automatically every Sunday at 10:00 AM (Pakistan time).</div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:13px"><button id="report-submit" class="btn btn-primary" type="submit">SUBMIT REPORT</button></div>
               <div id="report-status" class="status"></div>
             </form>
           </div>
           <div class="card" style="margin-top:12px">
-            <div class="panel-head"><div><div class="kicker">History</div><h3>MY REPORTS</h3><div class="subtle">Reports you sent. OPEN means staff has not completed it yet.</div></div></div>
+            <div class="panel-head"><div><div class="kicker">History</div><h3>MY REPORTS</h3><div class="subtle">Tap a report to read it. When staff completes it, their message appears here.</div></div><span id="my-report-count" class="badge badge-gold">0</span></div>
             <div id="my-report-list" class="challenge-list"><div class="empty">Loading your reports...</div></div>
+          </div>
+          <div class="card rp-against-card" style="margin-top:12px">
+            <div class="panel-head"><div><div class="kicker">Reported to staff</div><h3>REPORTS AGAINST ME</h3><div class="subtle">Players who reported you. Tap a name to read the complaint.</div></div><span id="against-report-count" class="badge badge-gold">0</span></div>
+            <div id="against-report-list" class="challenge-list"><div class="empty">Loading...</div></div>
           </div>
         </div>
 
         <div id="member-section-settings" class="member-view">
+          <div class="stage-banner" aria-hidden="true"></div>
           <div class="set-intro"><h3>SETTINGS</h3><p>Manage your player profile, security, team and access.</p></div>
         <div class="settings-stack">
           <div class="set-group">ACCOUNT</div>
@@ -526,7 +550,7 @@
             <div id="admin-section-results" class="admin-panel-view"><section class="admin-section"><div class="admin-section-head"><div><div class="kicker">Admin Verification</div><h3>RESULTS REVIEW</h3><div class="subtle">Results are now a separate admin section. Normally only match names, score and status are shown; open a result to view the single proof image.</div></div><span class="badge badge-gold">PROOF REVIEW</span></div><div class="admin-table-shell"><table class="admin-table"><thead><tr><th>Match</th><th>Score</th><th>Submitted (PKT)</th><th>Status / Proof</th><th>Action</th></tr></thead><tbody id="admin-result-table"><tr><td colspan="5">Loading results...</td></tr></tbody></table></div></section></div>
 
             <div id="admin-section-ban" class="admin-panel-view"><section class="admin-section"><div class="admin-section-head"><div><div class="kicker">Enforcement</div><h3>BAN PLAYER</h3><div class="subtle">Permanent or timed ban by player name. The ban covers both players of the player.</div></div><span class="badge badge-red">BAN CONTROL</span></div><div class="admin-panel"><form id="ban-form" novalidate><div class="field-grid"><label class="full">PLAYER NAME<input id="ban-guild" type="text" maxlength="80" placeholder="Player name" /></label><label class="full">BAN DURATION<select id="ban-duration"><option value="permanent">Permanent</option><option value="1h">1 Hour</option><option value="6h">6 Hours</option><option value="1d">1 Day</option><option value="3d">3 Days</option><option value="7d">7 Days</option></select></label><label class="full">REASON<input id="ban-reason" type="text" maxlength="250" value="Rule violation" /></label></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:13px"><button class="btn btn-red" type="submit">BAN PLAYER</button></div><div id="ban-status" class="status"></div></form><div class="divider"></div><div class="kicker">Active Ban Records</div><div id="ban-list" class="challenge-list" style="margin-top:9px"><div class="empty">Loading bans...</div></div></div></section></div>
-            <div id="admin-section-reports" class="admin-panel-view"><section class="admin-section"><div class="admin-section-head"><div><div class="kicker">Fair Play</div><h3>PLAYER REPORTS</h3><div class="subtle">While a report is OPEN, results between the two players cannot be approved. Press COMPLETE after you checked it: the proof screenshot is deleted from the database and approval is allowed again.</div></div><span class="badge badge-gold">ADMIN + MODERATOR</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button id="admin-reports-refresh" class="btn btn-ghost btn-small" type="button">REFRESH REPORTS</button></div><div id="admin-reports-status" class="status"></div><div id="admin-report-list" class="challenge-list"><div class="empty">Loading reports...</div></div></section></div>
+            <div id="admin-section-reports" class="admin-panel-view"><section class="admin-section"><div class="admin-section-head"><div><div class="kicker">Fair Play</div><h3>PLAYER REPORTS</h3><div class="subtle">While a report is OPEN, results between the two players cannot be approved. Press COMPLETE after you checked it and write a short message for the reporter (optional). Approval between the two players is allowed again. All reports are cleared every Sunday at 10:00 AM.</div></div><span class="badge badge-gold">ADMIN + MODERATOR</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button id="admin-reports-refresh" class="btn btn-ghost btn-small" type="button">REFRESH REPORTS</button></div><div id="admin-reports-status" class="status"></div><div id="admin-report-list" class="challenge-list"><div class="empty">Loading reports...</div></div></section></div>
             <div id="admin-section-rules" class="admin-panel-view" style="display:none"><section class="card"><div class="panel-head"><div><div class="kicker">Content</div><h3>RULES EDITOR</h3><div class="subtle">Change the three Rules buttons shown to every player. Each line becomes one bullet. Start a line with NOTE: for a highlighted note. A phone number like +92 300 1234567 becomes a WhatsApp link.</div></div></div><div id="rules-editor"></div><div id="rules-editor-status" class="status"></div></section></div>
             <div id="admin-section-trophies" class="admin-panel-view">
               <section class="admin-section">
@@ -624,7 +648,7 @@
 
           <div id="moderator-section-reports" class="moderator-section-view">
             <section class="admin-section moderator-card">
-              <div class="admin-section-head"><div><div class="kicker">Fair Play</div><h3>PLAYER REPORTS</h3><div class="subtle">While a report is OPEN, results between the two players cannot be approved. Press COMPLETE after you checked it: the proof screenshot is deleted and approval is allowed again.</div></div><span class="badge badge-gold">REPORT REVIEW</span></div>
+              <div class="admin-section-head"><div><div class="kicker">Fair Play</div><h3>PLAYER REPORTS</h3><div class="subtle">While a report is OPEN, results between the two players cannot be approved. Press COMPLETE after you checked it and write a short message for the reporter (optional). Approval between the two players is allowed again.</div></div><span class="badge badge-gold">REPORT REVIEW</span></div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button id="moderator-reports-refresh" class="btn btn-ghost btn-small" type="button">REFRESH REPORTS</button></div>
               <div id="moderator-reports-status" class="status"></div>
               <div id="moderator-report-list" class="challenge-list"><div class="empty">Loading reports...</div></div>
@@ -748,7 +772,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
   <script>
 (function(){
-  window.__GVG_HTML_VERSION='52.0';
+  window.__GVG_HTML_VERSION='53.1';
   function show(msg){
     try{
       var d=document.getElementById('gvg-fatal');
@@ -774,7 +798,7 @@
   });
 })();
 </script>
-<script src="config.js"></script><script src="./script.js?v=52.0"></script>
+<script src="config.js"></script><script src="./script.js?v=53.1"></script>
   <div id="app-dialog-backdrop" class="app-dialog-backdrop" aria-hidden="true"><div id="app-dialog" class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title"></div></div>
 
 </body>

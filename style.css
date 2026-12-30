@@ -1,16 +1,16 @@
 /* ==========================================================================
-   7TH UNIVERSE 1V1  -  green, black & gold design system  (v52.0)
+   7TH UNIVERSE 1V1  -  green, black & gold design system  (v53.1)
    Palette: black / dark red / red / light red + gold for trophies & prestige.
    Layout of this file: 1 Tokens  2 Base  3 Header  4 Buttons  5 Badges/chips
    6 Cards  7 Forms  8 Landing/Auth  9 Member area  10 Guild profiles
    11 Hall of Fame  12 Admin  13 Modals/dialogs  14 Responsive
    NOTE: the performance guard below is intentional (no continuous CSS motion).
    ========================================================================== */
-:root{--gvg-css-version:'52.0'}
+:root{--gvg-css-version:'53.1'}
 
-/* 0. Performance guard: no continuous CSS animation / filters / blur anywhere.
-      Short motion is driven from script.js (Web Animations API). */
-*,*::before,*::after{animation:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-sizing:border-box}
+/* 0. Performance guard: no filters / blur anywhere. Motion = transform + opacity only (see the v53 ARENA FX block at the end;
+      it is switched off by html.fx-lite, paused by html.fx-paused and by prefers-reduced-motion). */
+*,*::before,*::after{filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-sizing:border-box}
 
 /* 1. Tokens */
 :root{
@@ -1628,3 +1628,262 @@ img.img-missing{visibility:hidden}
 .social-row .social-ch{grid-column:1/-1}
 .social-ch{color:#fff3c7;border-color:var(--gold-300);background:linear-gradient(180deg,#3d3213 0%,#1b1507 50%,#0d0a03 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -2px 0 rgba(0,0,0,.6),0 4px 0 #000,0 10px 18px rgba(0,0,0,.5),0 0 16px rgba(233,196,106,.3)}
 .social-ch:active{box-shadow:inset 0 2px 6px rgba(0,0,0,.7),0 1px 0 #000}
+
+
+/* =====================================================================================================
+   v53.0  ARENA FX  -  3D cards, golden champion frames, tier glows, medals, badges, trophy stage.
+   RULES: only transform / opacity are animated (GPU, no layout, no blur, no filter). Everything that moves is
+   switched off automatically by:  html.fx-lite (weak phone / data saver)  ·  html.fx-paused (tab hidden or
+   page scrolling)  ·  prefers-reduced-motion.  Delete this whole block to get the old look back.
+   ===================================================================================================== */
+:root{--fx-g1:#4dff5b;--fx-g2:#19e328;--fx-g3:#0a5a14;--fx-w1:#fff6cf;--fx-w2:#f6dc8f;--fx-w3:#e9c46a;--fx-w4:#a97a12;--fx-edge:#02140a;
+  --fx-plate:linear-gradient(180deg,#0f2d16 0%,#08170c 52%,#030b05 100%);
+  --fx-grid:repeating-linear-gradient(135deg,rgba(255,255,255,.02) 0 2px,transparent 2px 7px)}
+@keyframes fx-shine{0%{transform:translateX(-170%) skewX(-18deg)}52%,100%{transform:translateX(560%) skewX(-18deg)}}
+@keyframes fx-float{0%,100%{translate:0 0}50%{translate:0 -3px}}
+@keyframes fx-pulse{0%,100%{opacity:.25;transform:scale(.92)}50%{opacity:.95;transform:scale(1.08)}}
+@keyframes fx-glint{0%,100%{opacity:0;transform:scale(.3) rotate(0)}45%{opacity:1;transform:scale(1) rotate(45deg)}70%{opacity:0;transform:scale(.3) rotate(90deg)}}
+@keyframes fx-view{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+html body .member-view.active{animation:fx-view .3s ease-out}
+
+/* ---------- site background ---------- */
+html body{background:radial-gradient(90% 38% at 50% 0,rgba(25,227,40,.12),transparent 70%),#020a05}
+
+/* ---------- shared 3D gold coin (VS) ---------- */
+html body .ch-vs,html body .vs{position:relative;display:grid;place-items:center;border:0;border-radius:50%;color:#2b1e00;font:900 15px/1 var(--f-display);letter-spacing:.04em;text-shadow:0 1px 0 rgba(255,255,255,.6);
+  background:radial-gradient(circle at 36% 26%,#fffbe0 0,#f6dc8f 30%,#d4a437 62%,#8a6414 100%);
+  box-shadow:inset 0 2px 2px rgba(255,255,255,.85),inset 0 -3px 4px rgba(90,60,0,.7),0 3px 0 #5a3d00,0 7px 12px rgba(0,0,0,.6)}
+html body .ch-vs{width:46px;height:46px}
+html body .vs{width:40px;height:40px;font-size:13px}
+html body .ch-vs::before,html body .vs::before{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(246,220,143,.6);animation:fx-pulse 2.2s ease-in-out infinite;pointer-events:none}
+
+/* ---------- CHALLENGE CARD ---------- */
+html body .challenge-card{padding:16px 14px 14px 18px;border:1px solid rgba(77,255,91,.45);border-radius:18px;
+  background:linear-gradient(150deg,rgba(77,255,91,.1) 0,transparent 34%),var(--fx-grid),var(--fx-plate);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(0,0,0,.55),0 5px 0 var(--fx-edge),0 16px 28px rgba(0,0,0,.55),0 0 24px rgba(25,227,40,.1)}
+html body .challenge-card::before{width:5px;background:linear-gradient(180deg,var(--fx-g1),var(--fx-g3));box-shadow:0 0 14px rgba(77,255,91,.65)}
+html body .challenge-card[data-state="result_pending"]{border-color:rgba(233,196,106,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(0,0,0,.55),0 5px 0 #2a1f05,0 16px 28px rgba(0,0,0,.55),0 0 24px rgba(233,196,106,.16)}
+html body .challenge-card[data-state="result_pending"]::before{background:linear-gradient(180deg,var(--fx-w2),var(--fx-w4));box-shadow:0 0 14px rgba(233,196,106,.6)}
+html body .challenge-card[data-state="completed"]{opacity:.82}
+html body .challenge-card[data-mine="1"]{border-color:rgba(233,196,106,.65)}
+/* gold corner brackets */
+html body .challenge-card::after{content:"";position:absolute;inset:7px 7px 7px 11px;border-radius:12px;pointer-events:none;opacity:.7;
+  background:linear-gradient(var(--fx-w3),var(--fx-w3)) 0 0/14px 2px,linear-gradient(var(--fx-w3),var(--fx-w3)) 0 0/2px 14px,
+  linear-gradient(var(--fx-w3),var(--fx-w3)) 100% 0/14px 2px,linear-gradient(var(--fx-w3),var(--fx-w3)) 100% 0/2px 14px,
+  linear-gradient(var(--fx-w3),var(--fx-w3)) 0 100%/14px 2px,linear-gradient(var(--fx-w3),var(--fx-w3)) 0 100%/2px 14px,
+  linear-gradient(var(--fx-w3),var(--fx-w3)) 100% 100%/14px 2px,linear-gradient(var(--fx-w3),var(--fx-w3)) 100% 100%/2px 14px;background-repeat:no-repeat}
+html body .ch-code{padding:6px 11px;border:1px solid rgba(233,196,106,.55);border-radius:7px;background:linear-gradient(180deg,#3a2f12,#150f03);color:var(--fx-w1);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 0 #000;text-shadow:0 0 8px rgba(233,196,106,.5)}
+html body .ch-versus{position:relative;overflow:hidden;padding:20px 10px 16px;border:1px solid rgba(77,255,91,.32);border-radius:15px;
+  background:radial-gradient(70% 130% at 50% 50%,rgba(25,227,40,.22),transparent 72%),linear-gradient(180deg,#041208,#010603);
+  box-shadow:inset 0 3px 14px rgba(0,0,0,.85),inset 0 -1px 0 rgba(77,255,91,.28),0 1px 0 rgba(255,255,255,.06)}
+html body .challenge-card[data-state="open"] .ch-versus::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:24%;pointer-events:none;background:linear-gradient(100deg,transparent,rgba(190,255,200,.17),transparent);animation:fx-shine 4.6s ease-in-out infinite}
+html body .ch-side strong{text-shadow:0 0 14px rgba(77,255,91,.5),0 2px 0 rgba(0,0,0,.7)}
+html body .ch-side small{color:var(--fx-g1);opacity:.85}
+html body .ch-side.is-open strong{text-shadow:none}
+html body .ch-time{color:#fff;text-shadow:0 0 12px rgba(77,255,91,.55)}
+html body .pc-chip,html body .pill{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 0 rgba(0,0,0,.55)}
+html body .pill{background:linear-gradient(180deg,#223a27,#0f1d12)}
+html body .pill-skill{background:linear-gradient(180deg,#3a2f12,#1a1405)}
+html body .ch-actions{border-top:1px dashed rgba(77,255,91,.25)}
+
+/* ---------- RESULT CARD (WIN plate / DEFEAT plate / gold score ribbon) ---------- */
+html body .result-slot{position:relative;overflow:hidden;padding:16px 12px 14px;border:1px solid rgba(77,255,91,.38);border-radius:18px;
+  background:linear-gradient(150deg,rgba(77,255,91,.08) 0,transparent 36%),var(--fx-grid),var(--fx-plate);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(0,0,0,.55),0 5px 0 var(--fx-edge),0 14px 24px rgba(0,0,0,.5)}
+html body .team:not(.has-tt){padding:12px 4px;border-radius:12px}
+html body .team.win:not(.has-tt){background:linear-gradient(180deg,rgba(77,255,91,.2),rgba(77,255,91,.04));box-shadow:inset 0 0 0 1px rgba(77,255,91,.5),inset 0 1px 0 rgba(255,255,255,.2),0 0 18px rgba(25,227,40,.2)}
+html body .team.win strong{color:#f2fff3;text-shadow:0 0 14px rgba(77,255,91,.7),0 2px 0 rgba(0,0,0,.6)}
+html body .team.win small{background:linear-gradient(180deg,#fff1c2,#d4a437);border:0;color:#2b1e00;box-shadow:0 2px 0 #5a3d00}
+html body .team.loss:not(.has-tt){background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(0,0,0,.2));box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+html body .team.loss strong{color:#8fa392}
+html body .score-line{width:max-content;max-width:100%;margin:14px auto 0;padding:8px 22px;border:0;color:#2a1d00;font:900 12px/1 var(--f-body);letter-spacing:.16em;
+  background:linear-gradient(180deg,#fff1c2 0,#e9c46a 45%,#a97a12 100%);clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);text-shadow:0 1px 0 rgba(255,255,255,.5)}
+
+/* ---------- GOLDEN CHAMPION RESULT (winner holds Weekly / Monthly Champion) ---------- */
+html body .result-slot[data-wtt="w"],html body .result-slot[data-wtt="m"]{padding-top:40px;border:2px solid transparent;
+  background:linear-gradient(180deg,#2e2409,#0d0a02) padding-box,linear-gradient(135deg,#fff6cf 0%,#e9c46a 22%,#a97a12 48%,#fff1c2 62%,#d4a437 80%,#fff6cf 100%) border-box;
+  box-shadow:inset 0 0 26px rgba(233,196,106,.22),0 5px 0 #3a2a05,0 16px 28px rgba(0,0,0,.55),0 0 28px rgba(233,196,106,.38)}
+html body .result-slot[data-wtt="w"]::before,html body .result-slot[data-wtt="m"]::before{content:"\1F3C6  WEEKLY CHAMPION";position:absolute;top:0;left:50%;transform:translateX(-50%);padding:6px 20px 7px;border-radius:0 0 12px 12px;color:#2a1d00;font:900 11.5px/1 var(--f-body);letter-spacing:.2em;white-space:nowrap;
+  background:linear-gradient(180deg,#fff6cf,#e9c46a 55%,#b8860b);box-shadow:0 3px 0 #5a3d00,0 0 16px rgba(246,220,143,.7)}
+html body .result-slot[data-wtt="m"]::before{content:"\1F451  MONTHLY CHAMPION"}
+html body .result-slot[data-wtt="w"]::after,html body .result-slot[data-wtt="m"]::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:22%;pointer-events:none;background:linear-gradient(100deg,transparent,rgba(255,240,170,.34),transparent);animation:fx-shine 3.4s ease-in-out infinite}
+html body .result-slot[data-wtt="w"] .team.win,html body .result-slot[data-wtt="m"] .team.win{background:linear-gradient(180deg,rgba(246,220,143,.22),rgba(246,220,143,.04));box-shadow:inset 0 0 0 1px rgba(246,220,143,.55),0 0 20px rgba(233,196,106,.28)}
+html body .result-slot[data-wtt="w"] .team.win strong,html body .result-slot[data-wtt="m"] .team.win strong{color:#fff3c1;text-shadow:0 1px 0 #6b4a00,0 0 14px rgba(246,220,143,.8)}
+
+/* ---------- RANK TITLE FRAMES: floating crowns, tier glow, champion shine ---------- */
+html body .tt-top{animation:fx-float 2.6s ease-in-out infinite;box-shadow:0 0 14px var(--ttg),inset 0 -2px 0 rgba(0,0,0,.45);background:linear-gradient(180deg,rgba(255,255,255,.1),#050a05 60%)}
+html body .tt-cr{filter:none}
+html body .has-tt[data-tt="t4"],html body .has-tt[data-tt="t5"]{box-shadow:inset 0 0 0 1px rgba(0,0,0,.55),inset 0 0 16px var(--ttb),0 0 20px var(--ttg)}
+html body .has-tt[data-tt="t5"]{border-color:#72f3ff;outline:1px solid rgba(167,139,250,.55);outline-offset:2px}
+html body .has-tt[data-tt="t5"] .tt-cr{fill:#c9fbff}
+
+/* ---------- PLAYER PROFILE CARD ---------- */
+html body .guild-profile-card{content-visibility:auto;contain-intrinsic-size:auto 220px;overflow:hidden;align-items:center;gap:14px;padding:18px 14px 16px 18px;border:1px solid var(--ttc,rgba(77,255,91,.42));border-radius:18px;
+  background:linear-gradient(135deg,var(--ttb,rgba(77,255,91,.1)) 0,transparent 48%),var(--fx-grid),var(--fx-plate);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(0,0,0,.55),0 5px 0 var(--fx-edge),0 14px 24px rgba(0,0,0,.5),0 0 20px var(--ttg,rgba(25,227,40,.1))}
+html body .guild-profile-card::before{width:4px;background:linear-gradient(180deg,var(--ttc,var(--fx-g1)),transparent);box-shadow:0 0 12px var(--ttg,rgba(77,255,91,.5))}
+html body .guild-profile-card.has-tt{padding-top:34px}
+html body .guild-profile-card .guild-profile-avatar{flex:0 0 66px!important;width:66px!important;height:66px!important;border-radius:20px;padding:3px;border:2px solid var(--ttc,var(--fx-w3));
+  background:linear-gradient(145deg,#12351b,#030b05);box-shadow:inset 0 2px 3px rgba(255,255,255,.25),inset 0 -3px 6px rgba(0,0,0,.6),0 0 0 3px rgba(0,0,0,.6),0 0 18px var(--ttg,rgba(77,255,91,.45)),0 6px 12px rgba(0,0,0,.55)}
+html body .guild-profile-card .guild-profile-avatar img{border-radius:15px}
+html body .guild-profile-name{font-size:26px;text-shadow:0 2px 0 rgba(0,0,0,.7),0 0 14px var(--ttg,rgba(77,255,91,.35))}
+html body .rank-no{min-width:34px;padding:4px 9px;border-radius:9px;color:#2b1e00;letter-spacing:.02em;background:linear-gradient(180deg,#fff6cf,#e9c46a 55%,#a97a12);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 2px 0 #5a3d00,0 0 12px rgba(233,196,106,.4)}
+html body .wr-chip{background:linear-gradient(180deg,rgba(77,255,91,.28),rgba(77,255,91,.08));border-color:rgba(77,255,91,.6);color:#c8ffce;box-shadow:0 0 10px rgba(77,255,91,.25)}
+html body .rank-chip{border-radius:8px;font-weight:900;letter-spacing:.06em;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 3px 0 rgba(0,0,0,.5)}
+html body .rank-chip.tier-1{background:linear-gradient(180deg,rgba(205,139,79,.34),rgba(205,139,79,.1))}
+html body .rank-chip.tier-2{background:linear-gradient(180deg,rgba(211,220,230,.3),rgba(211,220,230,.08))}
+html body .rank-chip.tier-3,html body .rank-chip.champ{background:linear-gradient(180deg,rgba(246,220,143,.38),rgba(233,196,106,.1));color:var(--fx-w1);text-shadow:0 0 10px rgba(246,220,143,.6)}
+html body .rank-chip.tier-4{background:linear-gradient(180deg,rgba(134,219,255,.32),rgba(134,219,255,.08))}
+html body .rank-chip.tier-5{background:linear-gradient(180deg,rgba(114,243,255,.34),rgba(167,139,250,.2));text-shadow:0 0 10px rgba(114,243,255,.7)}
+/* champion profile: golden frame with a sweeping light */
+html body .guild-profile-card.has-tt[data-tt="w"]::after,html body .guild-profile-card.has-tt[data-tt="m"]::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:22%;pointer-events:none;background:linear-gradient(100deg,transparent,rgba(255,240,170,.3),transparent);animation:fx-shine 3.4s ease-in-out infinite}
+/* platinum / diamond: breathing glow behind the card */
+html body .guild-profile-card.has-tt[data-tt="t4"]::after,html body .guild-profile-card.has-tt[data-tt="t5"]::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:radial-gradient(80% 90% at 100% 0,var(--ttg),transparent 62%);animation:fx-pulse 2.8s ease-in-out infinite}
+
+/* ---------- RANKING TABLE: raised arena standings with 3D medals ---------- */
+html body .rank-table{border-collapse:separate;border-spacing:0 9px}
+html body .rank-table tbody tr.rk td{padding:12px 10px;border:0;background:linear-gradient(180deg,#0f2d16,#06110a);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 3px 0 var(--fx-edge)}
+html body .rank-table tbody tr.rk td:first-child{border-radius:14px 0 0 14px;padding-left:12px}
+html body .rank-table tbody tr.rk td:last-child{border-radius:0 14px 14px 0;padding-right:14px}
+html body .rk-badge{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;color:#10240f;font:900 18px/1 var(--f-display);background:radial-gradient(circle at 35% 28%,#d9f5de,#7fb98a 55%,#2f6a3c);box-shadow:inset 0 2px 2px rgba(255,255,255,.7),inset 0 -3px 4px rgba(0,0,0,.45),0 3px 0 #04140a,0 6px 10px rgba(0,0,0,.5)}
+html body .rk-1 .rk-badge{width:46px;height:46px;font-size:23px;color:#2b1e00;background:radial-gradient(circle at 35% 26%,#fffbe0,#f6dc8f 32%,#d4a437 64%,#8a6414);box-shadow:inset 0 2px 2px rgba(255,255,255,.85),inset 0 -3px 5px rgba(90,60,0,.65),0 3px 0 #5a3d00,0 0 18px rgba(246,220,143,.7)}
+html body .rk-2 .rk-badge{width:42px;height:42px;font-size:21px;color:#1c2630;background:radial-gradient(circle at 35% 26%,#fff,#dfe6ee 35%,#9aa6b4 68%,#5d6875);box-shadow:inset 0 2px 2px rgba(255,255,255,.9),inset 0 -3px 4px rgba(0,0,0,.4),0 3px 0 #2a323b,0 0 14px rgba(223,230,238,.45)}
+html body .rk-3 .rk-badge{width:40px;height:40px;font-size:20px;color:#2d1500;background:radial-gradient(circle at 35% 26%,#ffe0c2,#e0a06a 38%,#b0672d 70%,#6e3a14);box-shadow:inset 0 2px 2px rgba(255,255,255,.7),inset 0 -3px 4px rgba(60,25,0,.55),0 3px 0 #4a2508,0 0 14px rgba(224,160,106,.45)}
+html body .rank-table tbody tr.rk-1 td{background:linear-gradient(180deg,#3a2c08,#150f03);box-shadow:inset 0 1px 0 rgba(255,241,194,.45),0 3px 0 #3a2a05,0 0 22px rgba(233,196,106,.25)}
+html body .rank-table tbody tr.rk-2 td{background:linear-gradient(180deg,#243038,#0c1318);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 3px 0 #11181d}
+html body .rank-table tbody tr.rk-3 td{background:linear-gradient(180deg,#3a2414,#150c05);box-shadow:inset 0 1px 0 rgba(255,214,170,.3),0 3px 0 #2a1707}
+html body .rk-name strong{font-size:18px;text-shadow:0 2px 0 rgba(0,0,0,.6)}
+html body .rk-1 .rk-name strong{color:#fff3c1;text-shadow:0 1px 0 #6b4a00,0 0 12px rgba(246,220,143,.7)}
+html body .rk-crown{display:inline-block;margin-right:6px;animation:fx-float 2.2s ease-in-out infinite}
+html body .rk-bar{box-shadow:inset 0 1px 3px rgba(0,0,0,.8)}
+html body .rk-bar b{background:linear-gradient(90deg,#19e328,#b6ffbf);box-shadow:0 0 10px rgba(77,255,91,.7)}
+html body .rk-1 .rk-bar b{background:linear-gradient(90deg,#d4a437,#fff1c2);box-shadow:0 0 10px rgba(246,220,143,.8)}
+html body .rank-table td.pts{font:900 24px/1 var(--f-display);color:#eaffec;text-shadow:0 0 12px rgba(77,255,91,.5)}
+html body .rank-table td.pts small{display:block;margin-top:3px;color:var(--text-3);font:800 9px/1 var(--f-body);letter-spacing:.14em}
+
+/* ---------- ACHIEVEMENT BADGES ---------- */
+html body .ach-wrap[data-tier="1"]{--tc:#cd8b4f;--tg:rgba(205,139,79,.5)}
+html body .ach-wrap[data-tier="2"]{--tc:#d3dce6;--tg:rgba(211,220,230,.45)}
+html body .ach-wrap[data-tier="3"]{--tc:#e9c46a;--tg:rgba(233,196,106,.55)}
+html body .ach-wrap[data-tier="4"]{--tc:#86dbff;--tg:rgba(134,219,255,.55)}
+html body .ach-wrap[data-tier="5"]{--tc:#72f3ff;--tg:rgba(167,139,250,.6)}
+html body .ach-tab{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 3px 0 rgba(0,0,0,.5)}
+html body .ach-tab.active{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 3px 0 rgba(0,0,0,.55),0 0 16px var(--tg)}
+html body .ach-cell{position:relative;border-radius:14px}
+html body .ach-cell.on{border-color:var(--tc);background:radial-gradient(circle at 50% 30%,var(--tg),transparent 70%),linear-gradient(180deg,#10281a,#050d07);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 3px 0 rgba(0,0,0,.55),0 0 14px var(--tg)}
+html body .ach-cell.on span{color:#fff}
+html body .ach-cell.off{opacity:.42;background:linear-gradient(180deg,#0b140e,#040806);border-color:rgba(255,255,255,.08)}
+html body .ach-cell.off .bfx,html body .ach-cell.off>img{opacity:.55}
+html body .ach-cell.sel{outline:2px solid var(--tc);outline-offset:2px}
+html body .ach-detail{border:1px solid var(--tc,rgba(233,196,106,.5));border-radius:16px;background:radial-gradient(80% 140% at 0 0,var(--tg,rgba(233,196,106,.25)),transparent 62%),linear-gradient(180deg,#10281a,#050d07);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 4px 0 rgba(0,0,0,.5),0 0 18px var(--tg,rgba(233,196,106,.3))}
+html body .ach-bar i{background:linear-gradient(90deg,var(--tc,#e9c46a),#fff);box-shadow:0 0 10px var(--tg,rgba(233,196,106,.6))}
+html body .badge-strip .bfx,html body .badge-strip img{flex:0 0 auto}
+
+/* ---------- FRAMED LOGO + HEADER ---------- */
+html body .brand-logo,html body .drawer-logo,html body .about-logo{background:#000;box-shadow:0 0 0 2px rgba(233,196,106,.55),0 0 18px rgba(77,255,91,.45),0 6px 12px rgba(0,0,0,.6)}
+
+/* ---------- performance switches ---------- */
+html.fx-paused *,html.fx-paused *::before,html.fx-paused *::after{animation-play-state:paused!important}
+html.fx-lite *,html.fx-lite *::before,html.fx-lite *::after{animation:none!important}
+@media (prefers-reduced-motion:reduce){html body *,html body *::before,html body *::after{animation:none!important}}
+
+/* ---------- v53 extras: trophy banners, dashboard, Hall of Fame stage, small fixes ---------- */
+/* login / register: trophy stage banner on top of the card (replaces the thin accent line) */
+html body .login-card::before{all:unset;content:"";display:block;width:100%;aspect-ratio:2/1;margin:0 0 16px;border-radius:14px;border:1px solid rgba(77,255,91,.65);
+  background:linear-gradient(180deg,rgba(2,10,5,0) 55%,rgba(2,10,5,.55)),url("arena-stage.webp") center/cover no-repeat,#020a05;box-shadow:0 5px 0 var(--fx-edge),0 0 26px rgba(25,227,40,.35)}
+/* dashboard hero: faint stage behind the player card + raised stat tiles */
+html body .dash-hero{background:linear-gradient(180deg,rgba(2,10,5,.62) 0,rgba(2,10,5,.9) 62%,#030a05 100%),url("arena-stage.webp") center top/cover no-repeat,#030a05;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 5px 0 #3a2a05,0 18px 30px rgba(0,0,0,.55),0 0 28px rgba(233,196,106,.2)}
+html body .hub-stat{background:linear-gradient(180deg,#123019,#06110a);border-color:rgba(77,255,91,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 4px 0 rgba(0,0,0,.5),0 10px 16px rgba(0,0,0,.3)}
+html body .hub-stat b{color:var(--fx-w1);text-shadow:0 0 14px rgba(246,220,143,.55),0 2px 0 rgba(0,0,0,.6)}
+html body .dash-hero .hub-logo{background:#000}
+/* Hall of Fame: the hero stands on the trophy stage */
+html body .hof2-hero{overflow:hidden;margin-bottom:16px;padding:26px 12px 18px;border:1px solid rgba(233,196,106,.55);border-radius:20px;
+  background:linear-gradient(180deg,rgba(2,10,5,.25) 0,rgba(2,10,5,.62) 52%,#030a05 100%),url("arena-stage.webp") center top/cover no-repeat,#030a05;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 5px 0 #3a2a05,0 18px 30px rgba(0,0,0,.55),0 0 30px rgba(233,196,106,.22)}
+html body .hof2-crest{animation:fx-float 3s ease-in-out infinite}
+html body .hof2-crest::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px solid rgba(246,220,143,.55);pointer-events:none;animation:fx-pulse 2.4s ease-in-out infinite}
+html body .hof2-stats>div{background:linear-gradient(180deg,rgba(60,45,10,.75),rgba(8,6,1,.85));border-color:rgba(233,196,106,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 4px 0 rgba(0,0,0,.5)}
+html body .hof2-stats b{color:var(--fx-w1);text-shadow:0 0 12px rgba(246,220,143,.55)}
+/* fixes */
+html body .guild-profile-card[data-rt]::before{width:4px;background:linear-gradient(180deg,var(--ttc,var(--fx-g1)),transparent)}
+html body .guild-profile-card{align-items:flex-start}
+html body .rank-table tbody tr.rk td{border-left:0!important;border-right:0!important}
+
+/* ---------- v53.1: rank-title FLAMES (bronze/silver/gold/platinum/diamond) + champion glints ---------- */
+@keyframes fx-flame{0%{transform:scaleY(.7) translateX(-3px)}50%{transform:scaleY(1.04) translateX(2px)}100%{transform:scaleY(1.22) translateX(4px)}}
+html body .has-tt{isolation:isolate}
+html body [data-tt="t1"]{--fl1:#ffe6c4;--fl2:#e0792b;--fl-sh:rgba(255,190,120,.3)}
+html body [data-tt="t2"]{--fl1:#ffffff;--fl2:#9fb8d0;--fl-sh:rgba(255,255,255,.36)}
+html body [data-tt="t3"]{--fl1:#fff6b0;--fl2:#ffb21a;--fl-sh:rgba(255,235,150,.4)}
+html body [data-tt="t4"]{--fl1:#e6fbff;--fl2:#2fc0ff;--fl-sh:rgba(200,245,255,.42)}
+html body [data-tt="t5"]{--fl1:#f5ecff;--fl2:#8f6bff;--fl-sh:rgba(235,215,255,.5)}
+html body .tt-fl{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;border-radius:inherit}
+html body .tt-fl::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:24%;background:linear-gradient(100deg,transparent,var(--fl-sh),transparent);animation:fx-shine 3.6s ease-in-out infinite}
+html body .tt-fl i{position:absolute;left:-6%;right:-6%;bottom:-3px;height:var(--flh,30px);transform-origin:50% 100%;opacity:.95;
+  background:radial-gradient(ellipse 46% 100% at 50% 100%,var(--fl1) 0,var(--fl2) 36%,transparent 72%) 0 100%/20px 100% repeat-x;animation:fx-flame 1.15s ease-in-out infinite alternate}
+html body .tt-fl i:nth-child(2){height:calc(var(--flh,30px) * .8);opacity:.8;background-size:29px 100%;animation-duration:1.6s;animation-delay:-.7s;animation-direction:alternate-reverse}
+html body .tt-fl i:nth-child(3){height:calc(var(--flh,30px) * .55);opacity:.9;background-size:14px 100%;animation-duration:.8s;animation-delay:-.3s}
+html body .guild-profile-card{--flh:58px}
+html body .ch-side,html body .team{--flh:30px}
+html body .dash-hero{--flh:76px}
+/* champion: glints + one soft golden sweep (cards that already sweep themselves keep only the glints) */
+html body .tt-gl{position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none;border-radius:inherit}
+html body .tt-gl::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:22%;background:linear-gradient(100deg,transparent,rgba(255,240,170,.32),transparent);animation:fx-shine 3.4s ease-in-out infinite}
+html body .tt-gl i{position:absolute;width:14px;height:14px;opacity:0;animation:fx-glint 2.8s ease-in-out infinite;
+  background:linear-gradient(#fff6cf,#fff6cf) 50% 0/2px 100% no-repeat,linear-gradient(#fff6cf,#fff6cf) 0 50%/100% 2px no-repeat,radial-gradient(circle,#fff 0,rgba(255,240,170,.6) 30%,transparent 62%)}
+html body .tt-gl i:nth-child(1){left:14%;top:32%}
+html body .tt-gl i:nth-child(2){left:72%;top:20%;width:11px;height:11px;animation-delay:-1s}
+html body .tt-gl i:nth-child(3){left:46%;top:70%;width:9px;height:9px;animation-delay:-1.9s}
+html body .guild-profile-card.has-tt[data-tt="w"]::after,html body .guild-profile-card.has-tt[data-tt="m"]::after{content:none;animation:none}
+/* tier cards: coloured frame glow that matches the flame */
+html body .has-tt[data-tt="t1"],html body .has-tt[data-tt="t2"],html body .has-tt[data-tt="t3"]{box-shadow:inset 0 0 0 1px rgba(0,0,0,.55),inset 0 -12px 22px -10px var(--fl2),0 0 18px var(--ttg)}
+
+/* ---------- v53.1: DASHBOARD follows the player's title ---------- */
+html body .dash-hero.has-tt{padding-top:34px}
+html body .dash-hero.has-tt[data-tt^="t"]{border-color:var(--fl2);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -22px 34px -18px var(--fl2),0 5px 0 #02140a,0 18px 30px rgba(0,0,0,.55),0 0 34px var(--ttg)}
+html body .dash-hero.has-tt[data-tt="w"],html body .dash-hero.has-tt[data-tt="m"]{border:2px solid transparent;
+  background:linear-gradient(180deg,rgba(40,30,6,.72) 0,rgba(10,7,1,.92) 62%,#030a05 100%) padding-box,linear-gradient(135deg,#fff6cf,#e9c46a 24%,#a97a12 50%,#fff1c2 64%,#d4a437 82%,#fff6cf) border-box;
+  box-shadow:inset 0 0 28px rgba(233,196,106,.22),0 5px 0 #3a2a05,0 18px 30px rgba(0,0,0,.55),0 0 34px rgba(233,196,106,.42)}
+html body .dash-hero.has-tt[data-tt="w"] .hub-name,html body .dash-hero.has-tt[data-tt="m"] .hub-name{color:#fff3c1;text-shadow:0 1px 0 #6b4a00,0 0 22px rgba(246,220,143,.8)}
+
+/* ---------- v53.1: HALL OF FAME tiles show the champion's LOGO (trophy only when there is no logo) ---------- */
+html body .hof-period-grid{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:12px}
+html body .hof-period-tile{position:relative;overflow:hidden;min-height:132px;padding:16px 6px 12px;border-radius:16px}
+html body .hof-period-tile.has-award{border:1px solid rgba(233,196,106,.7);background:linear-gradient(180deg,#3a2c08,#120d02);box-shadow:inset 0 1px 0 rgba(255,241,194,.4),0 4px 0 #2a1d03,0 0 20px rgba(233,196,106,.28)}
+html body .hof-period-tile.has-award::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:26%;pointer-events:none;background:linear-gradient(100deg,transparent,rgba(255,240,170,.3),transparent);animation:fx-shine 4.2s ease-in-out infinite}
+html body .hof-period-tile.has-award.active{border-color:#fff1c2;box-shadow:inset 0 1px 0 rgba(255,241,194,.5),0 4px 0 #2a1d03,0 0 26px rgba(246,220,143,.6)}
+html body .hof-period-tile b{color:#fff3c1;font:800 14px/1.1 var(--f-display);letter-spacing:.04em}
+html body .hof-period-tile.is-empty b{color:var(--text-3)}
+html body .hof-period-tile small{color:#f6dc8f;font-weight:800}
+html body .pt-ring{position:relative;width:62px;height:62px;padding:3px;overflow:hidden;border:0;font-size:26px;
+  background:conic-gradient(#fff6cf,#e9c46a,#a97a12,#fff1c2,#d4a437,#fff6cf);box-shadow:0 0 18px rgba(233,196,106,.6),0 5px 9px rgba(0,0,0,.6)}
+html body .pt-ring img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;background:#000}
+html body .hof-period-tile.has-award:not(.has-logo) .pt-ring{background:radial-gradient(circle,#2e2208,#0a0701);box-shadow:inset 0 0 0 2px #e9c46a,0 0 18px rgba(233,196,106,.6),0 5px 9px rgba(0,0,0,.6);animation:fx-float 2.8s ease-in-out infinite}
+html body .hof-period-tile.is-empty .pt-ring{background:#14221a;box-shadow:inset 0 2px 6px #000;font-size:21px}
+html body .pt-new{position:absolute;top:7px;right:7px;z-index:2;padding:3px 6px;border-radius:5px;font:900 8.5px/1 var(--f-body);font-style:normal;letter-spacing:.1em;color:#04200a;background:linear-gradient(180deg,#b6ffbf,#19e328);box-shadow:0 0 10px rgba(77,255,91,.7)}
+html body .hof2-logo{box-shadow:0 0 0 3px #e9c46a,0 0 24px rgba(233,196,106,.65),0 8px 14px rgba(0,0,0,.6)}
+
+/* ---------- v53.1: REPORT lists (tap to read) ---------- */
+html body .rp-item{margin-top:10px;overflow:hidden;border:1px solid rgba(77,255,91,.3);border-radius:14px;background:linear-gradient(180deg,#0f2d16,#06110a);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 3px 0 var(--fx-edge)}
+html body .rp-item.against{border-color:rgba(233,196,106,.45);background:linear-gradient(180deg,#2a2108,#0d0a02)}
+html body .rp-item.is-done{opacity:.85}
+html body .rp-item summary{display:flex;align-items:center;gap:10px;padding:13px 14px;cursor:pointer;list-style:none}
+html body .rp-item summary::-webkit-details-marker{display:none}
+html body .rp-item summary::after{content:"\25BE";margin-left:2px;color:var(--fx-w3);font-size:14px}
+html body .rp-item[open] summary::after{content:"\25B4"}
+html body .rp-who{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+html body .rp-who small{color:var(--text-3);font:800 9px/1 var(--f-body);letter-spacing:.16em}
+html body .rp-who b{color:#fff;font:800 20px/1.1 var(--f-display);letter-spacing:.02em;overflow-wrap:anywhere}
+html body .rp-item.against .rp-who b{color:#fff3c1}
+html body .rp-item .report-msg{margin:0;padding:0 14px 12px}
+html body .rp-item .subtle,html body .rp-item .hint{margin:0;padding:0 14px 12px}
+html body .rp-staff{margin:0 14px 12px;padding:10px 12px;border:1px solid rgba(233,196,106,.6);border-radius:10px;background:linear-gradient(180deg,rgba(70,52,10,.75),rgba(12,9,2,.85));box-shadow:0 0 14px rgba(233,196,106,.2)}
+html body .rp-staff b{display:block;color:var(--fx-w2);font:900 10px/1 var(--f-body);letter-spacing:.16em}
+html body .rp-staff p{margin:7px 0 0;color:#fff3c1;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+html body .report-item .rp-staff{margin:12px 0 0}
+html body .rp-field{display:grid;gap:7px}
+html body .rp-label{color:#cbe8cd;font:800 11px/1.3 var(--f-body);letter-spacing:.1em;text-transform:uppercase}
+
+/* ---------- v53.1: SETTINGS - trophy stage stays clearly visible above the options ---------- */
+html body .stage-banner{aspect-ratio:2/1;margin:0 0 18px;border:1px solid rgba(77,255,91,.65);border-radius:18px;
+  background:linear-gradient(180deg,rgba(2,10,5,0) 58%,rgba(2,10,5,.6)),url("arena-stage.webp") center/cover no-repeat,#020a05;box-shadow:0 5px 0 var(--fx-edge),0 0 28px rgba(25,227,40,.35)}

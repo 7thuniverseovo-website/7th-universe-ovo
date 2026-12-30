@@ -1,4 +1,4 @@
-window.__GVG_SCRIPT_VERSION='52.0';
+window.__GVG_SCRIPT_VERSION='53.1';
 /*
   7TH UNIVERSE GVG — FINAL FRONTEND
   Uses two isolated Supabase Auth clients so the Admin browser session
@@ -1243,7 +1243,7 @@ function ttFor(name){const info=state.badgeByGuild&&state.badgeByGuild.get(norma
 function ttAttr(kd){return kd?` data-tt="${kd.k}"`:'';}
 function ttTopHtml(kd){
   if(!kd) return '';
-  return kd.n?`<span class="tt-top" aria-hidden="true">${TT_CROWN.repeat(kd.n)}</span>`:'<span class="tt-top tt-cup" aria-hidden="true">&#127942;</span>';
+  return kd.n?`<span class="tt-top" aria-hidden="true">${TT_CROWN.repeat(kd.n)}</span><span class="tt-fl" aria-hidden="true"><i></i><i></i><i></i></span>`:'<span class="tt-top tt-cup" aria-hidden="true">&#127942;</span><span class="tt-gl" aria-hidden="true"><i></i><i></i><i></i></span>';
 }
 function ttSide(label,name,cls){const kd=ttFor(name);return `<div class="${cls}${kd?' has-tt':''}"${ttAttr(kd)}>${ttTopHtml(kd)}<small>${label}</small><strong>${escapeHtml(name)}</strong></div>`;}
 function ttTeam(cls,name,tag){const kd=ttFor(name);return `<div class="team ${cls}${kd?' has-tt':''}"${ttAttr(kd)}>${ttTopHtml(kd)}<strong>${escapeHtml(name)}</strong><small>${tag}</small></div>`;}
@@ -2486,12 +2486,21 @@ function badgeImgMarkup(mission,tier,{alt='',title='',attrs='',loading='lazy',fx
   const mask=`-webkit-mask-image:url(${src});mask-image:url(${src})`;
   return `<i class="bfx t${tier}"><i class="bfx-glow"></i>${img}<i class="bfx-sh" style="${mask}"><i></i></i><i class="bfx-sp a"></i>${tier===5?'<i class="bfx-sp b"></i>':''}</i>`;
 }
+function syncHubTitle(){
+  const card=$('my-guild-hub');if(!card)return;
+  card.querySelectorAll(':scope > .tt-top,:scope > .tt-fl,:scope > .tt-gl').forEach(x=>x.remove());
+  const g=state.guild,kd=g?ttFor(g.guild_name):null;
+  card.classList.toggle('has-tt',Boolean(kd));
+  if(kd){card.setAttribute('data-tt',kd.k);card.insertAdjacentHTML('afterbegin',ttTopHtml(kd));}
+  else card.removeAttribute('data-tt');
+}
 function applyBadgeData(data){
   const d=Array.isArray(data)?data[0]:data;
   state.badgeConfig=Array.isArray(d?.config)?d.config:[];
   state.badgeTierMap={};
   state.badgeConfig.forEach(r=>{(state.badgeTierMap[r.m]=state.badgeTierMap[r.m]||[])[Number(r.t)-1]=r;});
   state.badgeByGuild=new Map((Array.isArray(d?.guilds)?d.guilds:[]).map(g=>[normalizeGuild(g.n),g]));
+  try{syncHubTitle();}catch{}
 }
 function guildBadgeInfo(p){return state.badgeByGuild?.get(normalizeGuild(p?.guild_name_normalized||p?.guild_name||''))||null;}
 function titleTierFromText(t){const x=String(t||'');return x.startsWith('🥉')?1:x.startsWith('🥈')?2:x.startsWith('🥇')?3:x.startsWith('💠')?4:x.startsWith('💎')?5:0;}
@@ -3019,8 +3028,8 @@ async function loadHallOfFameYear(){
     periods=[...bySeason.entries()].sort((x,y)=>x[0]-y[0]).map(e=>e[1]);
   }
   const count=periods.length;
-  $('hof-period-grid').innerHTML=periods.map(n=>{const found=state.hofAwards.find(a=>Number(a.period_number)===n);return `<button class="hof-period-tile ${found?'has-award':'is-empty'} ${Number(state.hofPeriod)===n?'active':''}" type="button" data-action="hof-select-period" data-period="${n}"><span class="pt-ring">${found?'🏆':'🔒'}</span><b>${escapeHtml(hallPeriodLabel(state.hofMode,n,state.hofYear))}</b>${state.hofMode==='monthly'?`<em class="pt-month">${hofSeasonMonthName(hofSeasonOf(state.hofYear,n))}</em>`:''}<small>${found?escapeHtml(found.guild_name||'CHAMPION'):'AWAITING'}</small></button>`;}).join('');
-  if(!state.hofPeriod||state.hofPeriod>count)state.hofPeriod=1;renderHallSelectedAward();
+  $('hof-period-grid').innerHTML=periods.slice().sort((a,b)=>{const fa=state.hofAwards.some(x=>Number(x.period_number)===a),fb=state.hofAwards.some(x=>Number(x.period_number)===b);return fa!==fb?(fa?-1:1):b-a;}).map(n=>{const found=state.hofAwards.find(a=>Number(a.period_number)===n);const logo=found&&found.guild_logo_url?String(found.guild_logo_url):'';const latest=found&&n===Math.max(...state.hofAwards.map(a=>Number(a.period_number)));return `<button class="hof-period-tile ${found?'has-award':'is-empty'}${logo?' has-logo':''} ${Number(state.hofPeriod)===n?'active':''}" type="button" data-action="hof-select-period" data-period="${n}">${latest?'<i class="pt-new">NEW</i>':''}<span class="pt-ring">${found?(logo?`<img src="${escapeHtml(logo)}" alt="" loading="lazy" decoding="async" />`:'🏆'):'🔒'}</span><b>${escapeHtml(hallPeriodLabel(state.hofMode,n,state.hofYear))}</b>${state.hofMode==='monthly'?`<em class="pt-month">${hofSeasonMonthName(hofSeasonOf(state.hofYear,n))}</em>`:''}<small>${found?escapeHtml(found.guild_name||'CHAMPION'):'AWAITING'}</small></button>`;}).join('');
+  if(!state.hofPeriod||!periods.includes(Number(state.hofPeriod))){const got=(state.hofAwards||[]).map(a=>Number(a.period_number)).filter(n=>periods.includes(n));state.hofPeriod=got.length?Math.max(...got):periods[periods.length-1];}renderHallSelectedAward();
 }
 function updateHofStats(){
   const list=(state.hofAwards||[]).filter(a=>String(a.award_type)===String(state.hofMode)&&Number(a.award_year)===Number(state.hofYear));
@@ -3081,7 +3090,7 @@ async function openHallOfFamePeriodDetails(){
   openModal(detailHtml,'hof-detail-modal');bindTrophy3D($('modal'));
 }
 
-async function changeHallType(type){if(!['weekly','monthly'].includes(type))return;window.gvgNotifySeen?.('hof:'+type);state.hofMode=type;state.hofYear=null;state.hofPeriod=1;await loadHallOfFame();}
+async function changeHallType(type){if(!['weekly','monthly'].includes(type))return;window.gvgNotifySeen?.('hof:'+type);state.hofMode=type;state.hofYear=null;state.hofPeriod=0;await loadHallOfFame();}
 function renderAdminHofAwards(){const target=$('admin-hof-awards-list');if(!target)return;const rows=(state.adminHofAwards||[]).sort((a,b)=>String(b.awarded_at).localeCompare(String(a.awarded_at)));target.innerHTML=rows.length?rows.slice(0,60).map(a=>`<div class="admin-hof-award-row"><div class="admin-hof-award-main"><strong>${escapeHtml(canonicalTrophyTitle(a))} — ${escapeHtml(a.guild_name)}</strong><small>${escapeHtml(String(a.award_year))} · ${escapeHtml(hallPeriodLabel(a.award_type,Number(a.period_number)))} · UID ${escapeHtml(a.guild_uid||'not added')}${customTrophyLabel(a)?' · '+escapeHtml(customTrophyLabel(a)):''}</small></div><button class="btn btn-red btn-small" type="button" data-action="admin-remove-hof-award" data-id="${escapeHtml(a.id)}">REMOVE</button></div>`).join(''):'<div class="empty">No official trophies have been awarded yet.</div>';}
 async function loadHofAdmin(){cacheClear('rpc:get_gvg_h');
   try{
@@ -3114,7 +3123,7 @@ document.addEventListener('toggle',(event)=>{
 
 document.addEventListener('click',async(e)=>{
   const actionEl=e.target.closest('[data-action]');
-  if(actionEl){const action=actionEl.dataset.action,id=actionEl.dataset.id;if(action==='result-from-challenge')return selectChallengeForResult(id);if(action==='close-modal')return closeModal();if(action==='guild-info'){const g=findGuild(id);if(g)adminGuildInfo(g);return;}if(action==='guild-edit'){const g=findGuild(id);if(g)adminGuildEdit(g);return;}if(action==='guild-remove')return removeGuild(id);if(action==='approve-leader')return setLeaderApproval(id,'approved');if(action==='reject-leader')return setLeaderApproval(id,'rejected');if(action==='remove-leader')return removeLeader(id,actionEl.dataset.guild||'');if(action==='reset-password')return resetLeaderPassword(actionEl.dataset.email||'');if(action==='approve-result')return approveResult(id);if(action==='reject-result')return rejectResult(id);if(action==='unban-identity')return unbanIdentity(actionEl.dataset.guild||'',actionEl.dataset.contact||'');if(action==='mod-approve-guild')return moderatorApproveGuild(actionEl.dataset.guild||'');if(action==='mod-remove-guild')return moderatorRemoveGuild(actionEl.dataset.guild||'');if(action==='mod-approve-result')return moderatorApproveResult(id);if(action==='mod-reject-result')return moderatorRejectResult(id);if(action==='open-public-guild-profile')return openPublicGuildProfile(actionEl.dataset.guild||'');if(action==='hof-select-year'){state.hofYear=Number(actionEl.dataset.year);state.hofPeriod=1;renderHofYearGrid(state.hofYears||[]);return loadHallOfFameYear();}if(action==='hof-select-period'){state.hofPeriod=Number(actionEl.dataset.period);renderHallSelectedAward();return openHallOfFamePeriodDetails();}if(action==='hof-open-details')return openHallOfFamePeriodDetails();if(action==='admin-remove-hof-award')return removeHofAward(id);if(action==='player-approve')return adminQuickPlayerReview(id,true);if(action==='player-reject')return adminQuickPlayerReview(id,false);if(action==='approve-guild-name-change')return reviewGuildNameChangeRequest(id,true);if(action==='reject-guild-name-change')return reviewGuildNameChangeRequest(id,false);}
+  if(actionEl){const action=actionEl.dataset.action,id=actionEl.dataset.id;if(action==='result-from-challenge')return selectChallengeForResult(id);if(action==='close-modal')return closeModal();if(action==='guild-info'){const g=findGuild(id);if(g)adminGuildInfo(g);return;}if(action==='guild-edit'){const g=findGuild(id);if(g)adminGuildEdit(g);return;}if(action==='guild-remove')return removeGuild(id);if(action==='approve-leader')return setLeaderApproval(id,'approved');if(action==='reject-leader')return setLeaderApproval(id,'rejected');if(action==='remove-leader')return removeLeader(id,actionEl.dataset.guild||'');if(action==='reset-password')return resetLeaderPassword(actionEl.dataset.email||'');if(action==='approve-result')return approveResult(id);if(action==='reject-result')return rejectResult(id);if(action==='unban-identity')return unbanIdentity(actionEl.dataset.guild||'',actionEl.dataset.contact||'');if(action==='mod-approve-guild')return moderatorApproveGuild(actionEl.dataset.guild||'');if(action==='mod-remove-guild')return moderatorRemoveGuild(actionEl.dataset.guild||'');if(action==='mod-approve-result')return moderatorApproveResult(id);if(action==='mod-reject-result')return moderatorRejectResult(id);if(action==='open-public-guild-profile')return openPublicGuildProfile(actionEl.dataset.guild||'');if(action==='hof-select-year'){state.hofYear=Number(actionEl.dataset.year);state.hofPeriod=0;renderHofYearGrid(state.hofYears||[]);return loadHallOfFameYear();}if(action==='hof-select-period'){state.hofPeriod=Number(actionEl.dataset.period);renderHallSelectedAward();return openHallOfFamePeriodDetails();}if(action==='hof-open-details')return openHallOfFamePeriodDetails();if(action==='admin-remove-hof-award')return removeHofAward(id);if(action==='player-approve')return adminQuickPlayerReview(id,true);if(action==='player-reject')return adminQuickPlayerReview(id,false);if(action==='approve-guild-name-change')return reviewGuildNameChangeRequest(id,true);if(action==='reject-guild-name-change')return reviewGuildNameChangeRequest(id,false);}
   const menuBtn=e.target.closest('[data-menu-button]');if(menuBtn){const id=menuBtn.dataset.menuButton;document.querySelectorAll('.dots-menu.open').forEach(x=>{if(x.id!==`menu-${id}`)x.classList.remove('open')});document.getElementById(`menu-${id}`)?.classList.toggle('open');return;}document.querySelectorAll('.dots-menu.open').forEach(x=>x.classList.remove('open'));
 });
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-member-section]');if(b)openMemberSection(b.dataset.memberSection);});
@@ -3175,6 +3184,7 @@ async function loadMyGuildHub(){
   }
   $('my-hub-name').textContent=g.guild_name||'GUILD';
   syncHubIdentity();
+  try{ttEnsure();syncHubTitle();}catch{}
   const current=$('guild-contact-current'); if(current) current.textContent=`Current number: ${g.contact?formatContact(g.contact):'—'}`;
   const banned=g.is_banned&&(!g.ban_until||new Date(g.ban_until)>new Date());
   if(banned){badge.className='badge badge-red';badge.textContent='BANNED';}
@@ -3768,12 +3778,12 @@ $('password-recovery-form').addEventListener('submit',async(e)=>{
 (function(){
   'use strict';
   const POLL_MS=3*60*1000, STORE='gvg-dots-v1:', MAXIDS=700;
-  const KEYS=['c','r','w','m'];                    // challenges, results, hall of fame weekly, hall of fame monthly
+  const KEYS=['c','r','w','m','p'];                    // challenges, results, hall of fame weekly, hall of fame monthly
   const MISSING=/could not find the function|does not exist|PGRST202|42883/i;
   const mem={};
-  const cur={c:null,r:null,w:null,m:null};         // ids found by the latest check (null = not fetched yet)
-  let dots={c:false,r:false,w:false,m:false};
-  let counts={c:0,r:0,w:0,m:0};
+  const cur={c:null,r:null,w:null,m:null,p:null};         // ids found by the latest check (null = not fetched yet)
+  let dots={c:false,r:false,w:false,m:false,p:false};
+  let counts={c:0,r:0,w:0,m:0,p:0};
   let busy=false,last=0,lastV='';
 
   function viewer(){
@@ -3792,13 +3802,14 @@ $('password-recovery-form').addEventListener('submit',async(e)=>{
   function paint(){
     const staff=typeof staffMode==='function'?staffMode():'';
     const sp=window.gvgStaffPend||{guilds:0,names:0,results:0,reports:0};
-    const any=staff?(sp.guilds+sp.names+sp.results+(sp.reports||0)>0):(dots.c||dots.r||dots.w||dots.m||window.gnDot);
+    const any=staff?(sp.guilds+sp.names+sp.results+(sp.reports||0)>0):(dots.c||dots.r||dots.w||dots.m||dots.p||window.gnDot);
     const mb=$('nav-menu');
     if(mb){mb.classList.toggle('has-dot',Boolean(any));mb.setAttribute('aria-label',any?'Open menu - new updates':'Open menu');}
     const set=(sel,on)=>document.querySelectorAll(sel).forEach(el=>el.classList.toggle('has-dot',Boolean(on)));
     set('#member-nav [data-member-section="challenges"]',dots.c);
     set('#member-nav [data-member-section="results"]',dots.r);
     set('#member-nav [data-member-section="guess"]',window.gnDot);
+    set('#member-nav [data-member-section="report"]',dots.p);
     set('#member-nav [data-member-section="hall-of-fame"]',dots.w||dots.m);
     set('.hof-type-tab[data-hof-type="weekly"]',dots.w);
     set('.hof-type-tab[data-hof-type="monthly"]',dots.m);
@@ -3861,6 +3872,11 @@ $('password-recovery-form').addEventListener('submit',async(e)=>{
     if(res.error||!Array.isArray(res.data))return null;
     return resultIds(res.data);
   }
+  async function fetchReportsMe(){
+    const res=await db.rpc('get_report_notifications');
+    if(res.error||!Array.isArray(res.data))return null;
+    return res.data.map(r=>String(r.rid!=null?r.rid:r));
+  }
   async function fetchHof(){
     const st=await readRpc('get_gvg_hof_settings');
     if(!st||st.error)return null;
@@ -3886,6 +3902,7 @@ $('password-recovery-form').addEventListener('submit',async(e)=>{
       if(!state.guest){
         jobs.push(fetchChallenges().then(x=>{if(x)cur.c=x;}));
         jobs.push(fetchResults().then(x=>{if(x)cur.r=x;}));
+        jobs.push(fetchReportsMe().then(x=>{if(x)cur.p=x;}));
       }
       jobs.push(fetchHof().then(x=>{if(x){if(x.weekly)cur.w=x.weekly;if(x.monthly)cur.m=x.monthly;}}));
       await Promise.allSettled(jobs);
@@ -3906,6 +3923,7 @@ $('password-recovery-form').addEventListener('submit',async(e)=>{
   window.gvgNotifySeen=function(section){        // the player opened a section / tab
     if(section==='challenges')markSeen('c');
     else if(section==='results')markSeen('r');
+    else if(section==='report')markSeen('p');
     else if(section==='hall-of-fame')markSeen(state.hofMode==='monthly'?'m':'w');
     else if(section==='hof:weekly')markSeen('w');
     else if(section==='hof:monthly')markSeen('m');
@@ -5022,11 +5040,11 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{if(e.target?.id==='room-form'){e.preventDefault();saveRoomForm();}});
 
-/* ===== v52.0: PLAYER REPORTS =====
-   Member: REPORT section (name, WhatsApp, 500 chars, 1 screenshot) + MY REPORTS list.
-   Admin / Moderator: REPORTS section. COMPLETE deletes the screenshot and lifts the approval block.
-   The block itself lives in the database (STEP 26 trigger); here the APPROVE button is only greyed out so nobody is surprised. */
-const REPORT_BUCKET='report-proofs';
+/* ===== v53.1: PLAYER REPORTS (text only) =====
+   Member: REPORT page = form (name, WhatsApp, 500 chars) + MY REPORTS (with the staff message after COMPLETE)
+           + REPORTS AGAINST ME (who reported you; tap a name to read the complaint). Red dot on REPORT for new items.
+   Admin / Moderator: REPORTS section with the reporter's WhatsApp number. COMPLETE asks for an optional message.
+   The approval block itself lives in the database (STEP 26 v2 trigger); here APPROVE is only greyed out. */
 state.adminReports=[];
 state.moderatorReports=[];
 
@@ -5034,17 +5052,59 @@ function reportCountUpdate(){
   const t=$('report-message'),c=$('report-count');
   if(t&&c)c.textContent=`${t.value.length} / 500`;
 }
+async function reportEnsureRegistry(){
+  if(state.registeredGuildsLoaded&&(state.registeredGuilds||[]).length)return;
+  try{
+    const {data,error}=await db.rpc('get_gvg_registered_guilds');
+    if(!error&&Array.isArray(data)){state.registeredGuilds=data;state.registeredGuildsLoaded=true;}
+  }catch{}
+}
+/* names that START with the typed letters first, then names with a word that starts with them. Own name is never offered. */
+function reportNameMatches(query){
+  const needle=normalizeGuild(query);
+  if(needle.length<2)return [];
+  const me=normalizeGuild(state.guild?.guild_name||'');
+  const seen=new Map();
+  (state.registeredGuilds||[]).forEach(g=>{const n=String(g.guild_name||'').trim();const k=normalizeGuild(n);if(n&&k&&k!==me&&!seen.has(k))seen.set(k,n);});
+  const starts=[],words=[];
+  seen.forEach((name,k)=>{if(k.startsWith(needle))starts.push(name);else if(k.split(' ').some(w=>w.startsWith(needle)))words.push(name);});
+  const az=(a,b)=>a.localeCompare(b);
+  return [...starts.sort(az),...words.sort(az)].slice(0,8);
+}
+function setupReportAutocomplete(){
+  const input=$('report-player'),list=$('report-player-suggestions');
+  if(!input||!list||input.dataset.rpReady==='1')return;
+  input.dataset.rpReady='1';
+  const run=()=>{
+    const names=reportNameMatches(input.value);
+    if(!names.length){list.classList.remove('open');list.innerHTML='';return;}
+    paintGuildSuggestions(list,names);
+  };
+  input.addEventListener('input',run);
+  input.addEventListener('focus',run);
+  list.addEventListener('pointerdown',e=>{
+    const item=e.target.closest('[data-suggestion-value]');if(!item)return;
+    e.preventDefault();
+    input.value=item.dataset.suggestionValue||'';
+    list.classList.remove('open');list.innerHTML='';
+  });
+  document.addEventListener('pointerdown',e=>{if(!input.parentElement.contains(e.target))list.classList.remove('open');});
+}
 function reportFormInit(){
   const g=state.guild||{};
   const nameEl=$('report-my-name');if(nameEl)nameEl.value=g.guild_name||'';
   const wa=$('report-whatsapp');if(wa&&!wa.value&&g.contact)wa.value=formatContact(g.contact);
-  setupGuildAutocomplete('report-player','report-player-suggestions');
+  setupReportAutocomplete();
   reportCountUpdate();
 }
 function openReportSection(){
   reportFormInit();
-  loadSectionCached('member:my-reports',loadMyReports,10000);
+  reportEnsureRegistry();
+  loadSectionCached('member:my-reports',loadReportLists,10000);
 }
+async function loadReportLists(){await Promise.all([loadMyReports(),loadReportsAgainstMe()]);}
+
+const rpPill=status=>`<span class="status-pill ${status==='open'?'status-pending':'status-approved'}">${status==='open'?'OPEN':'COMPLETED'}</span>`;
 
 async function loadMyReports(){
   const box=$('my-report-list');
@@ -5053,10 +5113,25 @@ async function loadMyReports(){
     const {data,error}=await db.rpc('get_my_player_reports');
     if(error)throw error;
     const rows=data||[];
+    const cnt=$('my-report-count');if(cnt)cnt.textContent=String(rows.length);
     box.innerHTML=rows.length?rows.map(r=>{
       const open=r.status==='open';
-      return `<div class="challenge-card report-item"><div class="meta-row"><div><div class="name">${escapeHtml(r.reported_name)}</div><div class="subtle">${escapeHtml(formatDateTime(r.created_at))}</div></div><span class="status-pill ${open?'status-pending':'status-approved'}">${open?'OPEN':'COMPLETED'}</span></div><p class="report-msg">${escapeHtml(r.message)}</p>${open?'<div class="hint">Results between you and this player stay on hold until staff completes this report.</div>':''}</div>`;
+      const staff=open?'':`<div class="rp-staff"><b>STAFF MESSAGE</b><p>${escapeHtml(r.staff_message||'Your report was checked and completed by staff.')}</p></div>`;
+      return `<details class="rp-item${open?'':' is-done'}"><summary><span class="rp-who"><small>AGAINST</small><b>${escapeHtml(r.reported_name)}</b></span>${rpPill(r.status)}</summary><p class="report-msg">${escapeHtml(r.message)}</p>${staff}<div class="subtle">${escapeHtml(formatDateTime(r.created_at))}</div>${open?'<div class="hint">Results between you and this player stay on hold until staff completes this report.</div>':''}</details>`;
     }).join(''):'<div class="empty">You have not sent any report.</div>';
+  }catch(error){
+    box.innerHTML=`<div class="empty">${escapeHtml(humanizeError(error))}</div>`;
+  }
+}
+async function loadReportsAgainstMe(){
+  const box=$('against-report-list');
+  if(!box||!state.user)return;
+  try{
+    const {data,error}=await db.rpc('get_reports_against_me');
+    if(error)throw error;
+    const rows=data||[];
+    const cnt=$('against-report-count');if(cnt)cnt.textContent=String(rows.length);
+    box.innerHTML=rows.length?rows.map(r=>`<details class="rp-item against${r.status==='open'?'':' is-done'}"><summary><span class="rp-who"><small>REPORTED BY</small><b>${escapeHtml(r.reporter_name)}</b></span>${rpPill(r.status)}</summary><p class="report-msg">${escapeHtml(r.message)}</p><div class="subtle">${escapeHtml(formatDateTime(r.created_at))}</div></details>`).join(''):'<div class="empty">No one has reported you.</div>';
   }catch(error){
     box.innerHTML=`<div class="empty">${escapeHtml(humanizeError(error))}</div>`;
   }
@@ -5068,34 +5143,22 @@ async function handleReportSubmit(e){
   const target=$('report-player').value.trim().replace(/\s+/g,' ');
   const wa=$('report-whatsapp').value.trim();
   const msg=$('report-message').value.trim();
-  const file=$('report-proof').files[0];
   if(!target)return showStatus('report-status','error','Type the name of the player you are reporting and pick it from the list.');
   if(normalizeGuild(target)===normalizeGuild(state.guild?.guild_name))return showStatus('report-status','error','You cannot report yourself.');
   if(!/^\d{10,15}$/.test(normalizeContact(wa)))return showStatus('report-status','error','Enter a valid WhatsApp number, for example 03XX XXXXXXX.');
   if(msg.length<5)return showStatus('report-status','error','Write what happened (at least 5 characters).');
   if(msg.length>500)return showStatus('report-status','error','The complaint can be 500 characters at most.');
-  if(!file)return showStatus('report-status','error','Attach one proof screenshot.');
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type))return showStatus('report-status','error','Only JPG, PNG and WEBP images are allowed.');
-  if(file.size>MAX_IMAGE_SIZE)return showStatus('report-status','error','The screenshot must be 5 MB or smaller.');
-  let path=null;
   try{
     setBusy('report-submit',true);
-    const optimized=await compressImageForStorage(file,{maxDimension:1600,targetBytes:700*1024,qualities:[0.82,0.74,0.66]});
-    const ext=getUploadImageExtension(optimized);
-    path=`${state.user.id}/${crypto.randomUUID()}.${ext}`;
-    const up=await db.storage.from(REPORT_BUCKET).upload(path,optimized,{upsert:false,contentType:optimized.type||file.type,cacheControl:'3600'});
-    if(up.error)throw up.error;
-    const {error}=await db.rpc('submit_player_report',{p_reported_name:target,p_whatsapp:wa,p_message:msg,p_proof_path:path});
+    const {error}=await db.rpc('submit_player_report',{p_reported_name:target,p_whatsapp:wa,p_message:msg});
     if(error)throw error;
-    path=null; // saved: the screenshot now belongs to the report
     window.gvgPlayTone?.('sentResult');
-    $('report-player').value='';$('report-message').value='';$('report-proof').value='';reportCountUpdate();
+    $('report-player').value='';$('report-message').value='';reportCountUpdate();
     showStatus('report-status','ok',`Report sent. Results between you and ${target} stay on hold until Admin or Moderator completes it.`);
     clearSectionCache('member:my-reports');
-    await loadMyReports();
+    await loadReportLists();
     markSectionLoaded('member:my-reports');
   }catch(error){
-    if(path){try{await db.storage.from(REPORT_BUCKET).remove([path]);}catch{}} // do not leave an orphan screenshot behind
     showStatus('report-status','error',humanizeError(error));
   }finally{
     setBusy('report-submit',false);
@@ -5108,14 +5171,11 @@ function staffReportCardHtml(mode,r){
   const wa=waLink(r.reporter_whatsapp);
   const phone=escapeHtml(formatContact(r.reporter_whatsapp)||r.reporter_whatsapp||'');
   const contact=wa?`<a href="${escapeHtml(wa)}" target="_blank" rel="noopener noreferrer"><b>${phone}</b></a>`:`<b>${phone}</b>`;
-  const proof=open
-    ?(r.proof_path?`<details class="proof-details" data-report-proof="${escapeHtml(r.proof_path)}" data-mode="${mode}"><summary>OPEN PROOF SCREENSHOT</summary><div class="proof-gallery"><div class="muted">Loading...</div></div></details>`:'<span class="muted">No proof file</span>')
-    :'<span class="muted">Proof screenshot deleted</span>';
   let actions='';
   if(open)actions=`<div class="moderator-actions"><button class="btn btn-green btn-small" type="button" data-report-action="complete" data-mode="${mode}" data-id="${escapeHtml(r.id)}">&#10003; COMPLETE</button></div>`;
   else if(mode==='admin')actions=`<div class="moderator-actions"><button class="btn btn-red btn-small" type="button" data-report-action="delete" data-mode="admin" data-id="${escapeHtml(r.id)}">&#10005; DELETE</button></div>`;
-  const done=!open&&r.completed_at?`<div class="subtle">Completed ${escapeHtml(formatDateTime(r.completed_at))} by ${escapeHtml(r.completed_by||'staff')}</div>`:'';
-  return `<div class="challenge-card report-item"><div class="meta-row"><div><div class="name report-pair"><span>${escapeHtml(r.reporter_name)}</span><i>REPORTED</i><span>${escapeHtml(r.reported_name)}</span></div><div class="subtle">${escapeHtml(formatDateTime(r.created_at))} &middot; PAKISTAN TIME</div></div><span class="status-pill ${open?'status-pending':'status-approved'}">${open?'OPEN':'COMPLETED'}</span></div><p class="report-msg">${escapeHtml(r.message)}</p><div class="contact-line"><span class="muted">Reporter WhatsApp</span>${contact}</div><div style="margin-top:10px">${proof}</div>${done}${actions}</div>`;
+  const done=open?'':`<div class="rp-staff"><b>${escapeHtml((r.completed_by||'staff').toUpperCase())} MESSAGE</b><p>${escapeHtml(r.staff_message||'Completed without a message.')}</p></div><div class="subtle">Completed ${escapeHtml(formatDateTime(r.completed_at))}</div>`;
+  return `<div class="challenge-card report-item"><div class="meta-row"><div><div class="name report-pair"><span>${escapeHtml(r.reporter_name)}</span><i>REPORTED</i><span>${escapeHtml(r.reported_name)}</span></div><div class="subtle">${escapeHtml(formatDateTime(r.created_at))} &middot; PAKISTAN TIME</div></div>${rpPill(r.status)}</div><p class="report-msg">${escapeHtml(r.message)}</p><div class="contact-line"><span class="muted">Reporter WhatsApp</span>${contact}</div>${done}${actions}</div>`;
 }
 
 async function loadStaffReports(mode){
@@ -5145,22 +5205,19 @@ async function completeStaffReport(mode,id){
   const rows=mode==='admin'?state.adminReports:state.moderatorReports;
   const r=rows.find(x=>String(x.id)===String(id));
   if(!r)return;
-  if(!await appConfirm(`Mark this report as complete?\n\n${r.reporter_name} reported ${r.reported_name}\n\nThe proof screenshot is deleted for good, and results between these two players can be approved again.`,{title:'Complete report',confirmText:'COMPLETE & DELETE PROOF'}))return;
+  const msg=await appPrompt(`${r.reporter_name} reported ${r.reported_name}.\n\nWrite a short message for the reporter (optional). It appears under MY REPORTS together with COMPLETED. Results between these two players can be approved again.`,'',{title:'Complete report',confirmText:'COMPLETE REPORT',placeholder:'Example: We checked it and warned the player. Thank you.'});
+  if(msg===null||msg===undefined)return; // cancelled
+  const text=String(msg).trim().slice(0,300);
   try{
-    if(r.proof_path){
-      const {error}=await cli.storage.from(REPORT_BUCKET).remove([r.proof_path]);
-      if(error&&!await appConfirm(`The screenshot could not be deleted (${humanizeError(error)}).\n\nComplete the report anyway?`,{title:'Screenshot not deleted',confirmText:'COMPLETE ANYWAY',danger:true}))return;
-    }
-    const {error}=await cli.rpc(mode==='admin'?'admin_complete_player_report':'moderator_complete_player_report',{p_report_id:id});
+    const {error}=await cli.rpc(mode==='admin'?'admin_complete_player_report':'moderator_complete_player_report',{p_report_id:id,p_message:text||null});
     if(error)throw error;
-    clearReportCaches();
-    showStatus(statusId,'ok','Report completed. The screenshot was deleted and approval is allowed again.');
+    clearSectionCache('admin:results');clearSectionCache('moderator:results');
+    showStatus(statusId,'ok','Report completed. Approval between the two players is allowed again.');
     await loadStaffReports(mode);
     markSectionLoaded(`${mode}:reports`);
   }catch(error){
     showStatus(statusId,'error',humanizeError(error));
   }
-  function clearReportCaches(){clearSectionCache('admin:results');clearSectionCache('moderator:results');clearSectionCache('member:my-reports');}
 }
 
 async function deleteStaffReport(id){
@@ -5216,22 +5273,21 @@ document.addEventListener('click',e=>{
   if(b.dataset.reportAction==='complete')completeStaffReport(b.dataset.mode,b.dataset.id);
   else if(b.dataset.reportAction==='delete')deleteStaffReport(b.dataset.id);
 });
-/* the proof screenshot is private: a short-lived link is created only when staff open it */
-document.addEventListener('toggle',async e=>{
-  const d=e.target;
-  if(!d||!d.matches||!d.matches('details[data-report-proof]')||!d.open||d.dataset.loaded)return;
-  d.dataset.loaded='1';
-  const gal=d.querySelector('.proof-gallery');
-  try{
-    const cli=d.dataset.mode==='admin'?adminDb:moderatorDb;
-    const {data,error}=await cli.storage.from(REPORT_BUCKET).createSignedUrl(d.dataset.reportProof,600);
-    if(error||!data?.signedUrl)throw error||new Error('No link');
-    gal.innerHTML=`<a href="${escapeHtml(data.signedUrl)}" target="_blank" rel="noopener"><span class="proof-tag">REPORT PROOF</span><img src="${escapeHtml(data.signedUrl)}" alt="Report proof screenshot" decoding="async" /></a>`;
-  }catch{
-    gal.innerHTML='<div class="muted">Could not load the screenshot. Close and open again.</div>';
-    delete d.dataset.loaded;
-  }
-},true);
+
+/* ===== v53.0: ARENA FX switches =====
+   Animations in style.css are transform/opacity only. Here we only decide WHEN they may run:
+   fx-lite   = weak phone (<=2 GB RAM / <=2 cores), Data Saver, or the player turned effects off  -> everything static
+   fx-paused = tab hidden, or the page is being scrolled (so scrolling stays smooth) */
+(function(){
+  const root=document.documentElement;
+  let off=false;try{off=localStorage.getItem('ovo-fx')==='off';}catch{}
+  const weak=(navigator.deviceMemory&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=2)||(navigator.connection&&navigator.connection.saveData);
+  if(off||weak)root.classList.add('fx-lite');
+  document.addEventListener('visibilitychange',()=>root.classList.toggle('fx-paused',document.hidden));
+  let t=null;
+  window.addEventListener('scroll',()=>{root.classList.add('fx-paused');clearTimeout(t);t=setTimeout(()=>{if(!document.hidden)root.classList.remove('fx-paused');},140);},{passive:true});
+  window.gvgSetEffects=function(on){try{localStorage.setItem('ovo-fx',on?'on':'off');}catch{}root.classList.toggle('fx-lite',!on);};
+})();
 
 (async function boot(){
   renderRules();renderWeaponSkillChoices();
