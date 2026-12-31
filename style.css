@@ -1,12 +1,12 @@
 /* ==========================================================================
-   7TH UNIVERSE 1V1  -  green, black & gold design system  (v53.1)
+   7TH UNIVERSE 1V1  -  green, black & gold design system  (v54.0)
    Palette: black / dark red / red / light red + gold for trophies & prestige.
    Layout of this file: 1 Tokens  2 Base  3 Header  4 Buttons  5 Badges/chips
    6 Cards  7 Forms  8 Landing/Auth  9 Member area  10 Guild profiles
    11 Hall of Fame  12 Admin  13 Modals/dialogs  14 Responsive
    NOTE: the performance guard below is intentional (no continuous CSS motion).
    ========================================================================== */
-:root{--gvg-css-version:'53.1'}
+:root{--gvg-css-version:'54.0'}
 
 /* 0. Performance guard: no filters / blur anywhere. Motion = transform + opacity only (see the v53 ARENA FX block at the end;
       it is switched off by html.fx-lite, paused by html.fx-paused and by prefers-reduced-motion). */
@@ -1828,7 +1828,7 @@ html body .ch-side,html body .team{--flh:30px}
 html body .dash-hero{--flh:76px}
 /* champion: glints + one soft golden sweep (cards that already sweep themselves keep only the glints) */
 html body .tt-gl{position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none;border-radius:inherit}
-html body .tt-gl::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:22%;background:linear-gradient(100deg,transparent,rgba(255,240,170,.32),transparent);animation:fx-shine 3.4s ease-in-out infinite}
+html body .tt-gl::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:20%;background:linear-gradient(100deg,transparent,rgba(255,240,170,.2),transparent);animation:fx-shine 3.4s ease-in-out infinite}
 html body .tt-gl i{position:absolute;width:14px;height:14px;opacity:0;animation:fx-glint 2.8s ease-in-out infinite;
   background:linear-gradient(#fff6cf,#fff6cf) 50% 0/2px 100% no-repeat,linear-gradient(#fff6cf,#fff6cf) 0 50%/100% 2px no-repeat,radial-gradient(circle,#fff 0,rgba(255,240,170,.6) 30%,transparent 62%)}
 html body .tt-gl i:nth-child(1){left:14%;top:32%}
@@ -1887,3 +1887,64 @@ html body .rp-label{color:#cbe8cd;font:800 11px/1.3 var(--f-body);letter-spacing
 /* ---------- v53.1: SETTINGS - trophy stage stays clearly visible above the options ---------- */
 html body .stage-banner{aspect-ratio:2/1;margin:0 0 18px;border:1px solid rgba(77,255,91,.65);border-radius:18px;
   background:linear-gradient(180deg,rgba(2,10,5,0) 58%,rgba(2,10,5,.6)),url("arena-stage.webp") center/cover no-repeat,#020a05;box-shadow:0 5px 0 var(--fx-edge),0 0 28px rgba(25,227,40,.35)}
+
+/* =====================================================================================================
+   v54.0  WINDOW-OPEN MOTION + international polish
+   Every new section / popup / menu opens like a window: it rises from below, tilts up into place and its
+   top accent line draws across. Only transform + opacity move. Switched off by html.fx-lite and
+   prefers-reduced-motion (the content simply appears).
+   ===================================================================================================== */
+@keyframes fx-win{0%{opacity:0;transform:perspective(900px) translateY(28px) rotateX(-9deg) scale(.94)}55%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes fx-pop{0%{opacity:0;transform:perspective(900px) translateY(26px) rotateX(-12deg) scale(.86)}55%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes fx-fade{from{opacity:0}to{opacity:1}}
+@keyframes fx-line{from{opacity:0;transform:scaleX(0)}to{opacity:1;transform:none}}
+@keyframes fx-item{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@keyframes fx-drop{from{opacity:0;transform:translateY(-8px) scale(.97)}to{opacity:1;transform:none}}
+
+/* --- sections (member pages, admin panels, moderator panels) --- */
+html body .member-view.active{animation:none}
+html body .member-view.active>*,html body .admin-panel-view.active>*,html body .moderator-section-view.active>*,html body .ranking-mode-panel.active{transform-origin:50% 0;animation:fx-win .5s cubic-bezier(.2,.9,.25,1) both}
+html body .member-view.active>*:nth-child(2),html body .admin-panel-view.active>*:nth-child(2),html body .moderator-section-view.active>*:nth-child(2){animation-delay:.07s}
+html body .member-view.active>*:nth-child(3),html body .admin-panel-view.active>*:nth-child(3),html body .moderator-section-view.active>*:nth-child(3){animation-delay:.14s}
+html body .member-view.active>*:nth-child(4),html body .admin-panel-view.active>*:nth-child(4),html body .moderator-section-view.active>*:nth-child(4){animation-delay:.2s}
+html body .member-view.active>*:nth-child(n+5),html body .admin-panel-view.active>*:nth-child(n+5),html body .moderator-section-view.active>*:nth-child(n+5){animation-delay:.26s}
+html body .member-view.active>.card::before{transform-origin:50% 50%;animation:fx-line .8s .12s ease-out both}
+html body .set-body:not([hidden]){transform-origin:50% 0;animation:fx-win .4s cubic-bezier(.2,.9,.25,1) both}
+
+/* --- popups: dim backdrop fades in, the window pops up with a tilt --- */
+html body .modal-backdrop,html body .app-dialog-backdrop,html body .time-picker-backdrop{background:radial-gradient(70% 55% at 50% 45%,rgba(8,40,18,.78),rgba(1,6,3,.9))}
+html body .modal-backdrop.open,html body .app-dialog-backdrop.open,html body .time-picker-backdrop.open{animation:fx-fade .22s ease-out both}
+html body .modal-backdrop.open .modal,html body .app-dialog-backdrop.open .app-dialog,html body .time-picker-backdrop.open .time-picker-modal{transform-origin:50% 60%;animation:fx-pop .45s cubic-bezier(.2,1.05,.3,1) both}
+html body .modal::before,html body .app-dialog::before{height:3px;background:linear-gradient(90deg,transparent,var(--fx-w3) 22%,var(--fx-g1) 62%,transparent);box-shadow:0 0 14px rgba(77,255,91,.7)}
+html body .modal-backdrop.open .modal::before,html body .app-dialog-backdrop.open .app-dialog::before{animation:fx-line .7s .1s ease-out both}
+html body .modal,html body .app-dialog,html body .time-picker-modal{border-color:rgba(77,255,91,.5);border-radius:20px;background:linear-gradient(150deg,rgba(77,255,91,.09),transparent 40%),var(--fx-grid),var(--fx-plate);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 6px 0 var(--fx-edge),0 24px 50px rgba(0,0,0,.7),0 0 36px rgba(25,227,40,.22)}
+html body .modal-head{background:linear-gradient(180deg,#0f2d16,#08170c)}
+html body .app-dialog-mark{font-size:0;border:2px solid var(--fx-w3);border-radius:14px;background:#000 url("7th-universe-1v1-logo.jpg") center/cover no-repeat;box-shadow:0 0 16px rgba(233,196,106,.45),0 4px 8px rgba(0,0,0,.6)}
+html body .app-dialog-title{background:linear-gradient(180deg,#fff,#f6dc8f);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+html body .app-dialog-close{box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 3px 0 rgba(0,0,0,.5)}
+
+/* --- menu: items fly in one after another --- */
+html body .side-drawer.open .drawer-item{animation:fx-item .42s cubic-bezier(.2,.9,.25,1) both}
+html body .side-drawer.open .drawer-item:nth-child(1){animation-delay:.05s}
+html body .side-drawer.open .drawer-item:nth-child(2){animation-delay:.09s}
+html body .side-drawer.open .drawer-item:nth-child(3){animation-delay:.13s}
+html body .side-drawer.open .drawer-item:nth-child(4){animation-delay:.17s}
+html body .side-drawer.open .drawer-item:nth-child(5){animation-delay:.21s}
+html body .side-drawer.open .drawer-item:nth-child(6){animation-delay:.25s}
+html body .side-drawer.open .drawer-item:nth-child(7){animation-delay:.29s}
+html body .side-drawer.open .drawer-item:nth-child(8){animation-delay:.33s}
+html body .side-drawer.open .drawer-item:nth-child(9){animation-delay:.37s}
+html body .side-drawer.open .drawer-item:nth-child(n+10){animation-delay:.41s}
+html body .drawer-head{background:linear-gradient(180deg,rgba(2,10,5,.5),rgba(2,10,5,.9)),url("arena-stage.webp") center/cover no-repeat}
+
+/* --- small popups --- */
+html body .dots-menu.open{transform-origin:100% 0;animation:fx-drop .18s ease-out both}
+html body .autocomplete-list.open{transform-origin:50% 0;animation:fx-drop .16s ease-out both}
+html body .status.ok,html body .status.error,html body .status.info{animation:fx-drop .3s ease-out both}
+
+/* --- polish: headings, inputs, empty states --- */
+html body .card>.panel-head h3::after{content:"";display:block;width:48px;height:3px;margin-top:9px;border-radius:2px;background:linear-gradient(90deg,var(--fx-w3),var(--fx-g1));box-shadow:0 0 10px rgba(77,255,91,.5)}
+html body input:focus,html body textarea:focus,html body select:focus{outline:none;border-color:var(--fx-g1);box-shadow:0 0 0 3px rgba(77,255,91,.22),0 0 20px rgba(77,255,91,.25)}
+html body .empty{background:radial-gradient(80% 140% at 50% 0,rgba(77,255,91,.07),transparent 70%);border-color:rgba(77,255,91,.28)}
+html body .empty::before{content:"\25C8";display:block;margin-bottom:8px;color:var(--fx-w3);font-size:20px;text-shadow:0 0 12px rgba(233,196,106,.6)}
+html body .btn:active,html body .drawer-item:active{transition:transform .06s}
